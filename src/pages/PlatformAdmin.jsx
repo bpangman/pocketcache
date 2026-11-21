@@ -93,7 +93,7 @@ function GateCard({ onUnlock }) {
           autoFocus
         />
         {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
-        <button type="submit" className="w-full bg-gray-900 text-white rounded-xl font-semibold text-sm" style={{ minHeight: 44 }}>
+        <button type="submit" className="w-full text-white rounded-xl font-semibold text-sm" style={{ minHeight: 44, background: 'var(--grad-primary)' }}>
           Continue
         </button>
       </form>

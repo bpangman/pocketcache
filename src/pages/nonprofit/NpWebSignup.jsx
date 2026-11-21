@@ -111,7 +111,7 @@ function Pane({ title, hint, children, style }) {
     <section style={{ ...PANEL, padding: 26, minWidth: 0, ...style }}>
       {title && (
         <div style={{ marginBottom: 16 }}>
-          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, letterSpacing: '-0.3px', color: INK.primary }}>{title}</h2>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, letterSpacing: '-0.3px', color: INK.primary }}>{title}</h2>
           {hint && <p style={{ margin: '5px 0 0', fontSize: 14, lineHeight: 1.55, color: INK.secondary }}>{hint}</p>}
         </div>
       )}

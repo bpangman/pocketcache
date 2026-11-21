@@ -74,7 +74,7 @@ export default function WebPortalLinkModal({ show, onDismiss }) {
             <div style={{ fontSize: 28, marginBottom: 12 }}>&#127760;</div>
 
             <h2 style={{
-              margin: '0 0 8px', fontSize: 17, fontWeight: 700,
+              margin: '0 0 8px', fontSize: 18, fontWeight: 700,
               color: '#0B2A4A', letterSpacing: '-0.2px',
             }}>
               Prefer to manage this on the web?
@@ -99,7 +99,7 @@ export default function WebPortalLinkModal({ show, onDismiss }) {
               style={{
                 display: 'block', width: '100%',
                 background: copied ? '#d1fae5' : '#f0fdfa',
-                border: `1.5px solid ${copied ? '#6ee7b7' : '#5EEAD4'}`,
+                border: `1px solid ${copied ? '#6ee7b7' : '#5EEAD4'}`,
                 borderRadius: 20, padding: '10px 28px',
                 fontSize: 13, fontWeight: 600,
                 color: copied ? '#065f46' : '#0d9488',

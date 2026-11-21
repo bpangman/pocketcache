@@ -105,7 +105,7 @@ export default function AppDownloadQRModal({ show, onDismiss, fixed = false }) {
             />
             <h2 style={{
               margin: '0 0 8px',
-              fontSize: 17,
+              fontSize: 18,
               fontWeight: 700,
               color: 'var(--ink)',
               letterSpacing: '-0.2px',

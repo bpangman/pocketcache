@@ -262,11 +262,11 @@ export function launchKitMailto(orgName, joinCode) {
     `Our page: ${site}`,
     `Donor join code: ${joinCode}`,
     `Direct giving link (donors sign up here): ${give}`, '',
-    `Website widget  -  paste this where the "Round up for us" card should appear:`,
+    `Website widget - paste this where the "Round up for us" card should appear:`,
     widgetSnippet(orgName, joinCode), '',
     `The QR code (points to the giving link) is on the dashboard → Grow tab, ready for posters, newsletters, and event tables.`, '',
-    `Admin sign-in: https://pocketcache.app/demo/?npsignin=1  -  works for the verified admin email; a fresh code is emailed each time. No password.`, '',
-    ` -  Sent from ${orgName}'s PocketCache launch kit`,
+    `Admin sign-in: https://pocketcache.app/demo/?npsignin=1 - works for the verified admin email; a fresh code is emailed each time. No password.`, '',
+    `- Sent from ${orgName}'s PocketCache launch kit`,
   ].join('\n');
   return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

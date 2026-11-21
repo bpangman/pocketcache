@@ -1356,7 +1356,7 @@ export function WebShare() {
   const orgCode = np.id?.toUpperCase() ?? 'BGCA';
   const shareUrl = `https://pocketcache.app/demo/?org=${orgCode}`;
   const displayUrl = `pocketcache.app/demo/?org=${orgCode.toLowerCase()}`;
-  const shareText = `I give to ${np.name} with every purchase I make  -  spare change that actually adds up. You should try it too. 💙`;
+  const shareText = `I give to ${np.name} with every purchase I make - spare change that actually adds up. You should try it too. 💙`;
 
   function copy(text, setter) {
     navigator.clipboard?.writeText(text);
@@ -2372,7 +2372,7 @@ function WebChangeEmailModal({ show, onClose, currentEmail, onChanged }) {
       ) : stage === 'nosession' ? (
         <div style={{ textAlign: 'center', padding: '10px 0 6px' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 10, color: NAVY }}><KeyRound size={40} aria-hidden="true" /></div>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: 17, color: INK.primary }}>Sign in first</p>
+          <p style={{ margin: 0, fontWeight: 700, fontSize: 18, color: INK.primary }}>Sign in first</p>
           <p style={{ margin: '6px 0 16px', fontSize: 15, color: INK.secondary }}>You need to sign in again before changing your email. Sign out and back in, then try again.</p>
           <ActionButton tone="quiet" onClick={onClose}>Got it</ActionButton>
         </div>
