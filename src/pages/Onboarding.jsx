@@ -3295,12 +3295,18 @@ export default function Onboarding() {
   // screen. A real sign-in leaves a session that AppContext adopts; here there
   // is none, so the identity that screen just saved is adopted before the
   // usual routing and Home is the same signed-in account as the gate sign-in.
+  // Routes straight to the donor Home: resumeSession would read this render's
+  // (still empty) hasAccount and, after an admin sign-in earlier in the same
+  // session, send a donor sign-in to the admin dashboard.
   function wtResumeFromSignUp() {
     if (!hasAccount) {
       const identity = loadKey(IDENTITY_KEYS.identity);
-      if (identity) { setHasAccount(identity); setAccountStatus('active'); setLastMode('giving'); }
+      if (identity) { setHasAccount(identity); setAccountStatus('active'); }
     }
-    return resumeSession();
+    if (!selectedNonprofit) setSelectedNonprofit(findOrgByCode(WT_JOIN_CODE));
+    setLastMode('giving');
+    setPage('home');
+    return Promise.resolve('ok');
   }
 
   const current = SLIDES[slide];
