@@ -26,12 +26,14 @@
 //   (never signed in) should get. The edge function is expected to 401
 //   anything without a valid JWT; that path lands in the same fallback.
 import { getSupabase, SUPABASE_ANON_KEY, FUNCTIONS_BASE } from './supa';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 const PLAID_LINK_SCRIPT_SRC = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
 
 let plaidScriptPromise = null;
 
 /** Lazily injects Plaid's Link script. Safe to call more than once - only loads it once. */
 export function loadPlaidLinkScript() {
+  if (WALKTHROUGH) return Promise.reject(new Error('Plaid script failed to load')); // no script tag is ever created
   if (typeof window === 'undefined') return Promise.reject(new Error('No window'));
   if (window.Plaid) return Promise.resolve(window.Plaid);
   if (plaidScriptPromise) return plaidScriptPromise;
@@ -78,6 +80,7 @@ async function authHeaders() {
  *  any failure, including 'no-session' when nobody is signed in and a 401 from
  *  the function - PlaidBankConnect turns either into its practice fallback. */
 export async function fetchPlaidLinkToken() {
+  if (WALKTHROUGH) throw new Error('link-token request failed'); // the "unreachable" answer, with no request
   const headers = await authHeaders();
   const res = await fetch(`${FUNCTIONS_BASE}/plaid-link-token`, { method: 'POST', headers });
   if (!res.ok) throw new Error('link-token request failed');
@@ -92,6 +95,7 @@ export async function fetchPlaidLinkToken() {
  * account_mask } - the access token itself never comes back to the browser.
  */
 async function exchangePlaidPublicToken({ publicToken, institution, accountName, accountMask }) {
+  if (WALKTHROUGH) throw new Error('exchange request failed'); // the "unreachable" answer, with no request
   const headers = await authHeaders();
   const res = await fetch(`${FUNCTIONS_BASE}/plaid-exchange`, {
     method: 'POST',
@@ -125,6 +129,7 @@ async function exchangePlaidPublicToken({ publicToken, institution, accountName,
  * that quietly.
  */
 export async function openPlaidLinkWithToken(linkToken) {
+  if (WALKTHROUGH) throw new Error('Plaid script failed to load'); // no third-party overlay ever opens
   const Plaid = await loadPlaidLinkScript();
 
   return new Promise((resolve, reject) => {

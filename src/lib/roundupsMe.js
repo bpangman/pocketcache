@@ -19,6 +19,7 @@
 // simply ignored by the function - sending them early is harmless and lets
 // the client and server deploy independently.
 import { getSupabase, SUPABASE_ANON_KEY, FUNCTIONS_BASE } from './supa';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 const TIMEOUT_MS = 5000;
 
@@ -67,6 +68,7 @@ function passThrough(body, opts, key) {
  * }>} null on no-session/network-error/timeout/non-2xx - callers fall back to demo data.
  */
 export async function fetchRoundupsMe(opts = {}) {
+  if (WALKTHROUGH) return null; // same answer as "no session": callers keep the sample data
   try {
     const token = await sessionToken();
     if (!token) return null; // no real session - demo-only donor, do not call
@@ -129,6 +131,7 @@ export function pushDonorProfile(fields) {
  *   | { ok: false, reason: 'error', error: string }>}
  */
 export async function closeDonorAccount({ action, final }) {
+  if (WALKTHROUGH) return { ok: false, reason: 'no-session' }; // nothing to close; nothing is sent
   const token = await sessionToken();
   if (!token) return { ok: false, reason: 'no-session' };
   try {

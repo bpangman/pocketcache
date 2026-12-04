@@ -20,6 +20,10 @@
 // the access token stays valid), which is exactly what pollConfirmed() reads.
 
 import { getSupabase } from './supa';
+import { WALKTHROUGH, wtWait, WT_MS } from '../walkthrough/index.js';
+
+// WALKTHROUGH only: the address an imitation change is waiting on (read once by pollConfirmed).
+let wtPendingEmail = null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -34,6 +38,7 @@ export function emailDomain(addr) {
 // Is there a REAL signed-in Supabase session (not just this device's local
 // demo identity)? Changing an auth email is only possible for a real account.
 export async function hasRealSession() {
+  if (WALKTHROUGH) return true; // lets the imitation change run instead of "Sign in first"
   try {
     const { data } = await getSupabase().auth.getSession();
     return !!data?.session;
@@ -64,6 +69,7 @@ function friendlyChangeError(err) {
 export async function requestEmailChange(newEmail) {
   const addr = (newEmail || '').trim();
   if (!isValidEmail(addr)) return { ok: false, error: 'Enter a valid email address.' };
+  if (WALKTHROUGH) { await wtWait(WT_MS.emailChange); wtPendingEmail = addr; return { ok: true, pending: addr }; }
   const supabase = getSupabase();
   try {
     const { data, error } = await supabase.auth.updateUser({ email: addr });
@@ -81,6 +87,7 @@ export async function requestEmailChange(newEmail) {
  * @returns {Promise<{email:string|null, pending:string|null}>}
  */
 export async function pollConfirmed() {
+  if (WALKTHROUGH) { const email = wtPendingEmail; wtPendingEmail = null; return { email, pending: null }; }
   const supabase = getSupabase();
   try {
     const { data, error } = await supabase.auth.getUser();
@@ -110,6 +117,7 @@ export async function pollConfirmed() {
  * @returns {Promise<{ok:boolean, error?:string}>}
  */
 export async function syncServerEmail({ role = 'donor', oldEmail, orgId } = {}) {
+  if (WALKTHROUGH) return { ok: true };
   const supabase = getSupabase();
   try {
     await supabase.auth.refreshSession().catch(() => { /* stale token still works via getUser */ });

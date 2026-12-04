@@ -7,6 +7,8 @@
 // a server. Production must switch to server-verified passkeys (challenge
 // issued + assertion verified by the backend). Tracked in PRELAUNCH.md.
 
+import { WALKTHROUGH, wtWait, WT_MS } from '../walkthrough/index.js';
+
 const STORE_KEY = 'pc_bio';
 
 function b64(buf) {
@@ -17,6 +19,7 @@ function unb64(str) {
 }
 
 export async function biometricSupported() {
+  if (WALKTHROUGH) return false; // no "enable Face ID?" offer card on any device
   try {
     return !!(window.PublicKeyCredential
       && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
@@ -32,6 +35,15 @@ export function biometricEnrolled() {
 // Register a platform credential for this device. Must be called from a user
 // gesture (button tap). Returns true on success, false if unsupported/declined.
 export async function biometricEnroll({ name, email }) {
+  if (WALKTHROUGH) {
+    // Imitation Face ID: accepted after a beat, no system prompt. The record
+    // lives in the walkthrough's in-memory storage and is gone on reload.
+    await wtWait(WT_MS.faceId);
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ credId: 'walkthrough', enrolledAt: new Date().toISOString() }));
+    } catch { /* storage blocked in this browser - the toggle still turns on */ }
+    return true;
+  }
   try {
     const cred = await navigator.credentials.create({
       publicKey: {
@@ -61,6 +73,7 @@ export async function biometricEnroll({ name, email }) {
 
 // Ask the OS to verify the user (Face ID / Touch ID prompt). True on success.
 export async function biometricVerify() {
+  if (WALKTHROUGH) return true; // never a system prompt
   try {
     const stored = JSON.parse(localStorage.getItem(STORE_KEY));
     if (!stored?.credId) return false;

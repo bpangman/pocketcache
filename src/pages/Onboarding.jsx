@@ -46,6 +46,7 @@ import { pcBeacon } from '../lib/beacon.js';
 import { copyText } from '../lib/clipboard';
 import { useStepHistory } from '../lib/stepHistory';
 import { loadDonorDraft, saveDonorDraft, clearDonorDraft, saveDonorProgress, loadDonorProgress, WEB_STEP_TO_APP_STEP } from '../lib/donorDraft';
+import { WALKTHROUGH, WT_DONOR, WT_JOIN_CODE } from '../walkthrough/index.js';
 
 // ─── Shared class strings (DESIGN.md type scale) ─────────────────────────────
 // 11px caps label and 13px helper copy, in --slate so both clear AA on white
@@ -247,7 +248,7 @@ function OrgGateScreen({ onBind, onNonprofitSignup, autoBindOrg, hasAccount, onW
   // If a join link carried a code this device can't resolve (demo caveat:
   // custom orgs live in the creator's localStorage), prefill it in the input
   // rather than failing silently.
-  const [code, setCode] = useState(() => (autoBindOrg && !findOrgByCode(autoBindOrg) ? autoBindOrg : ''));
+  const [code, setCode] = useState(() => (WALKTHROUGH ? WT_JOIN_CODE : autoBindOrg && !findOrgByCode(autoBindOrg) ? autoBindOrg : ''));
   const [error, setError] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState(false);
@@ -595,11 +596,11 @@ function SignUpScreen({ onNext, onBack, nonprofit, hasAccount, accountStatus, on
   const [chosen, setChosen] = useState(null);
   const [agreedTerms, setAgreedTerms] = useState(() => draft?.agreedTerms ?? false);
   const [commsOptin, setCommsOptin] = useState(() => draft?.commsOptin ?? true);
-  const [selectedState, setSelectedState] = useState(() => draft?.selectedState ?? '');
+  const [selectedState, setSelectedState] = useState(() => draft?.selectedState ?? (WALKTHROUGH ? WT_DONOR.state : ''));
   // "What should we call you?" (round-3 item 7c) - greetings use THIS, never
   // the email local part. Optional; skipping it just means the one-time
   // dashboard prompt asks later.
-  const [displayName, setDisplayName] = useState(() => draft?.displayName ?? '');
+  const [displayName, setDisplayName] = useState(() => draft?.displayName ?? (WALKTHROUGH ? WT_DONOR.name : ''));
   const [showTermsHint, setShowTermsHint] = useState(false);
   const [welcomeBack, setWelcomeBack] = useState(false);
   const isCA = selectedState === 'CA';
@@ -625,7 +626,7 @@ function SignUpScreen({ onNext, onBack, nonprofit, hasAccount, accountStatus, on
   // Real donor sign-in (email code, plus Apple/Google once configured) - see
   // src/lib/donorAuth.js for the shared logic behind both signup surfaces.
   const donorAuth = useDonorAuth({ resumeKey: 'app' });
-  const [emailInput, setEmailInput] = useState('');
+  const [emailInput, setEmailInput] = useState(WALKTHROUGH ? WT_DONOR.email : '');
   const [emailInputError, setEmailInputError] = useState(null);
 
   // Persist the typed-in fields to the shared draft on every meaningful
@@ -641,7 +642,7 @@ function SignUpScreen({ onNext, onBack, nonprofit, hasAccount, accountStatus, on
   // making a new round-up commitment, so they should not have to re-agree to
   // terms or re-pick a state just to sign back in.
   const [signInMode, setSignInMode] = useState(false);
-  const [signInEmail, setSignInEmail] = useState(() => hasAccount?.email || '');
+  const [signInEmail, setSignInEmail] = useState(() => hasAccount?.email || (WALKTHROUGH ? WT_DONOR.email : ''));
   const [signInEmailError, setSignInEmailError] = useState(null);
 
   function handleSignIn() {
@@ -895,6 +896,7 @@ function SignUpScreen({ onNext, onBack, nonprofit, hasAccount, accountStatus, on
                 className={`${INPUT} font-mono text-center text-xl tracking-[0.5em]`}
                 style={{ borderColor: donorAuth.codeError ? 'var(--danger)' : 'var(--line)' }}
               />
+              {WALKTHROUGH && <p className={`${HELP} text-center`}>Demo: the code is filled in. Any 6 digits work.</p>}
               {donorAuth.codeError && <p role="alert" className="text-[13px] px-1" style={{ color: 'var(--danger)' }}>{donorAuth.codeError}</p>}
               <Button type="submit" disabled={donorAuth.codeInput.length !== 6} loading={donorAuth.verifying}>
                 {donorAuth.verifying ? 'Checking…' : 'Verify code →'}
@@ -1015,6 +1017,7 @@ function SignUpScreen({ onNext, onBack, nonprofit, hasAccount, accountStatus, on
                     className={`${INPUT} font-mono text-center text-xl tracking-[0.5em]`}
                     style={{ borderColor: donorAuth.codeError ? 'var(--danger)' : 'var(--line)' }}
                   />
+                  {WALKTHROUGH && <p className={`${HELP} text-center`}>Demo: the code is filled in. Any 6 digits work.</p>}
                   {donorAuth.codeError && <p role="alert" className="text-[13px] px-1" style={{ color: 'var(--danger)' }}>{donorAuth.codeError}</p>}
                   <Button type="submit" disabled={donorAuth.codeInput.length !== 6} loading={donorAuth.verifying}>
                     {donorAuth.verifying ? 'Checking…' : 'Verify code →'}
@@ -1321,7 +1324,7 @@ function AdminSignInScreen({ onBack, onComplete }) {
 function GateSignInScreen({ onBack, onSignIn, onIdentityVerified, onDemoAdmin, onAdminSignIn, showDemo }) {
   const donorAuth = useDonorAuth({ resumeKey: 'app' });
   const [chosen, setChosen] = useState(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(WALKTHROUGH ? WT_DONOR.email : '');
   const [emailError, setEmailError] = useState(null);
   // "Code sent" feedback for the Resend code button below - auto-clears.
   const [justResent, setJustResent] = useState(false);
@@ -1429,6 +1432,7 @@ function GateSignInScreen({ onBack, onSignIn, onIdentityVerified, onDemoAdmin, o
               className={`${INPUT} font-mono text-center text-xl tracking-[0.5em]`}
               style={{ borderColor: donorAuth.codeError ? 'var(--danger)' : 'var(--line)' }}
             />
+            {WALKTHROUGH && <p className={`${HELP} text-center`}>Demo: the code is filled in. Any 6 digits work.</p>}
             {donorAuth.codeError && <p role="alert" className="text-[13px] px-1" style={{ color: 'var(--danger)' }}>{donorAuth.codeError}</p>}
             <Button type="submit" disabled={donorAuth.codeInput.length !== 6} loading={donorAuth.verifying}>
               {donorAuth.verifying ? 'Checking…' : 'Verify code →'}
@@ -1490,7 +1494,7 @@ function GateSignInScreen({ onBack, onSignIn, onIdentityVerified, onDemoAdmin, o
         )}
         {/* Demo-only shortcut so prospects can see the admin side without
             creating an org. Hidden outside demo (showDemo). */}
-        {showDemo && (
+        {showDemo && !WALKTHROUGH && (
           <button
             onClick={onDemoAdmin}
             className="w-full text-center min-h-11 text-[13px]"
@@ -1615,7 +1619,7 @@ function ConnectCardScreen({ onNext, onBack, showDemo }) {
               {/* Typed-in card: demo scaffolding only (nothing is encrypted or
                   sent anywhere - see lib/manualCard.js). Real donors link a
                   card through Plaid Link above. */}
-              {showDemo && (
+              {showDemo && !WALKTHROUGH && (
                 <motion.button
                   whileTap={{ scale: 0.98 }}
                   type="button"
@@ -2151,7 +2155,7 @@ function CheckoutConfirmScreen({ onConfirm, onBack }) {
               </p>
             )}
             <p className={`${HELP} mt-2 italic`} data-testid="confirm-example-note">
-              {EXAMPLE_DISCLAIMER}
+              {WALKTHROUGH ? 'Sample numbers, shown as an example only.' : EXAMPLE_DISCLAIMER}
             </p>
           </div>
 
@@ -3246,6 +3250,8 @@ export default function Onboarding() {
   // gate. (AppContext's profile-sync effect provides the same rescue as a
   // backstop for paths that do not come through here.)
   async function bindFromServer() {
+    // WALKTHROUGH: no server to ask, so a sign-in with no nonprofit on this page joins the sample one.
+    if (WALKTHROUGH) { const np = findOrgByCode(WT_JOIN_CODE); setSelectedNonprofit(np); return np; }
     const me = await fetchRoundupsMe();
     const code = me?.profile?.org_join_code;
     if (!code) return null;
@@ -3284,6 +3290,17 @@ export default function Onboarding() {
     const result = await resumeSession();
     if (result === 'no-binding') setGateNotice('We could not find your nonprofit - enter their code below to continue.');
     return result;
+  }
+  // WALKTHROUGH only, for "Already have an account? Sign in" on the sign-up
+  // screen. A real sign-in leaves a session that AppContext adopts; here there
+  // is none, so the identity that screen just saved is adopted before the
+  // usual routing and Home is the same signed-in account as the gate sign-in.
+  function wtResumeFromSignUp() {
+    if (!hasAccount) {
+      const identity = loadKey(IDENTITY_KEYS.identity);
+      if (identity) { setHasAccount(identity); setAccountStatus('active'); setLastMode('giving'); }
+    }
+    return resumeSession();
   }
 
   const current = SLIDES[slide];
@@ -3383,8 +3400,10 @@ export default function Onboarding() {
         // of the dashboard even though this screen unmounts the instant `page`
         // changes. Native goes straight home and shows the inverse (web-portal)
         // popup there instead - same mechanism, see WebPortalLinkModal.jsx.
+        if (!WALKTHROUGH) { // the walkthrough ends on Home, with no "get the app" prompt on top
         if (isNative()) queueWebPortalPrompt();
         else queueAppDownloadPrompt();
+        }
         setPage('home');
         pcBeacon('donor signup', { org: selectedNonprofit?.shortName, surface: 'app' });
         // Signup is done - the draft that exists only to survive a breakpoint
@@ -3413,7 +3432,7 @@ export default function Onboarding() {
     nonprofit={selectedNonprofit}
     hasAccount={hasAccount}
     accountStatus={accountStatus}
-    onGoToDashboard={resumeSession}
+    onGoToDashboard={WALKTHROUGH ? wtResumeFromSignUp : resumeSession}
     onIdentityVerified={identity => setSignupIdentity(identity)}
     interceptBackRef={signupBackRef}
   />;

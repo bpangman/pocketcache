@@ -9,6 +9,7 @@ import { fetchOrgPublicByCode } from '../lib/npApi';
 // identityStore imports nothing, so this cannot form a cycle; AppContext is
 // never imported from here (it imports us).
 import { loadKey as lsGet, saveKey as lsSet } from './identityStore';
+import { WALKTHROUGH, WT_JOIN_CODE } from '../walkthrough/index.js';
 
 const CUSTOM_ORGS_KEY = 'pc_custom_orgs';
 const BGCA_OVERRIDES_KEY = 'pc_bgca_overrides';
@@ -373,6 +374,8 @@ export function findOrgByCode(code) {
 const inFlight = new Map();
 
 export function resolveOrgByCode(code) {
+  // WALKTHROUGH: no server lookup, and any code typed still joins the sample nonprofit.
+  if (WALKTHROUGH) return Promise.resolve(findOrgByCode(code) ?? findOrgByCode(WT_JOIN_CODE));
   if (!code) return Promise.resolve(null);
   const key = code.trim().toUpperCase();
   if (inFlight.has(key)) return inFlight.get(key);

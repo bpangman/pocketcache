@@ -6,7 +6,11 @@
 //   donors  — lifetime unique donors with ≥1 succeeded charge (API: COUNT DISTINCT user_id)
 //   isDemo  — true when showing seeded sample figures; false on live platform data
 
+import { WALKTHROUGH } from '../walkthrough/index.js';
+
 export async function getOrgStats(org) {
+  // WALKTHROUGH: the fallback value from the bottom, whatever the build was configured with.
+  if (WALKTHROUGH) return { raised: org.raised ?? null, donors: org.donors ?? null, isDemo: !!org.sampleStats };
   const apiBase = import.meta.env.VITE_API_BASE;
   if (apiBase) {
     try {

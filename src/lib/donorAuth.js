@@ -36,6 +36,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getSupabase } from './supa';
+import { WALKTHROUGH, wtWait, WT_MS, WT_CODE, WT_DONOR } from '../walkthrough/index.js';
 
 const RESUME_PARAM = 'authResume';
 const PROVIDER_LABEL = { apple: 'Apple', google: 'Google' };
@@ -261,7 +262,7 @@ export function useDonorAuth({ resumeKey }) {
   const [email, setEmail] = useState('');
   const [sendingCode, setSendingCode] = useState(false);
   const [sendError, setSendError] = useState(null);
-  const [codeInput, setCodeInput] = useState('');
+  const [codeInput, setCodeInput] = useState(WALKTHROUGH ? WT_CODE : '');
   const [verifying, setVerifying] = useState(false);
   const [codeError, setCodeError] = useState(null);
   const [oauthErrors, setOauthErrors] = useState({}); // { apple: 'msg', google: 'msg' }
@@ -302,6 +303,18 @@ export function useDonorAuth({ resumeKey }) {
   // so a typo'd or unknown email surfaces as "we couldn't find an account"
   // (see friendlySendError) instead of silently creating a duplicate donor.
   const sendCode = useCallback(async (addr, { shouldCreateUser = true } = {}) => {
+    if (WALKTHROUGH) {
+      // Imitation send: nothing is emailed, any address is accepted, and the
+      // code field is filled in again (also after "Resend code").
+      setSendError(null);
+      setSendingCode(true);
+      await wtWait(WT_MS.sendCode);
+      setSendingCode(false);
+      setCodeInput(WT_CODE);
+      setEmail(addr);
+      setStage('code');
+      return true;
+    }
     const supabase = getSupabase();
     setSendError(null);
     setSendingCode(true);
@@ -320,6 +333,14 @@ export function useDonorAuth({ resumeKey }) {
   }, []);
 
   const verifyCode = useCallback(async (code) => {
+    if (WALKTHROUGH) {
+      // Imitation verify: any 6 digits sign in the sample donor.
+      setCodeError(null);
+      setVerifying(true);
+      await wtWait(WT_MS.verifyCode);
+      setVerifying(false);
+      return buildIdentity({ email, name: WT_DONOR.name, provider: 'email' });
+    }
     const supabase = getSupabase();
     setCodeError(null);
     setVerifying(true);
@@ -350,6 +371,12 @@ export function useDonorAuth({ resumeKey }) {
   // (a real provider answers with a redirect; a disabled one answers with a
   // readable error) BEFORE we ever send the browser there for real.
   const startOAuth = useCallback(async (provider) => {
+    if (WALKTHROUGH) {
+      // Imitation Apple / Google: no redirect, no popup. The callers adopt a
+      // returned identity exactly as they do on the native path.
+      await wtWait(WT_MS.sso);
+      return buildIdentity({ email: WT_DONOR.email, name: WT_DONOR.name, provider });
+    }
     const supabase = getSupabase();
     setOauthErrors(prev => ({ ...prev, [provider]: null }));
 
@@ -420,7 +447,7 @@ export function useDonorAuth({ resumeKey }) {
   // the wizard's back button land on a pre-filled field.
   function resetToEmail() {
     setStage('email');
-    setCodeInput('');
+    setCodeInput(WALKTHROUGH ? WT_CODE : '');
     setCodeError(null);
     setSendError(null);
   }

@@ -28,6 +28,7 @@
 // { ok: false, error } on any failure, with a plain-language default message,
 // and never throw.
 import { getSupabase, SUPABASE_ANON_KEY, FUNCTIONS_BASE } from './supa';
+import { WALKTHROUGH, wtWait } from '../walkthrough/index.js';
 
 const TIMEOUT_MS = 10000;
 
@@ -47,6 +48,7 @@ async function sessionToken() {
 }
 
 async function callFn(name, body, fallbackError) {
+  if (WALKTHROUGH) { await wtWait(600); return { ok: true }; } // imitation send: nothing leaves the page
   try {
     const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY };
     const token = await sessionToken();

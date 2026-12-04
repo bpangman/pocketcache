@@ -25,6 +25,7 @@
 import { loadStripe } from '@stripe/stripe-js/pure';
 import { getSupabase, SUPABASE_ANON_KEY, FUNCTIONS_BASE } from './supa';
 import { STRIPE_PUBLISHABLE_KEY } from './stripeKey';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 // Stripe.js is loaded lazily, once, and ONLY from here.
 //
@@ -78,6 +79,7 @@ function dropDeadStripeScripts() {
  * @returns {Promise<import('@stripe/stripe-js').Stripe|null>}
  */
 export function getStripePromise(retry = false) {
+  if (WALKTHROUGH) return Promise.resolve(null); // Stripe.js is never requested
   if (retry || !stripePromise) {
     dropDeadStripeScripts();
     const attempt = Promise.race([
@@ -130,6 +132,7 @@ async function authHeaders() {
  * edge function copes fine without one.
  */
 export async function currentDonorEmail() {
+  if (WALKTHROUGH) return null; // the "unknown" answer; no session is looked up
   try {
     const supabase = getSupabase();
     const { data } = await supabase.auth.getSession();
@@ -189,6 +192,7 @@ async function completeSetup({ customerId, paymentMethodId, setupIntentId }) {
  * @param {string|null} email   donor email if known
  */
 export async function saveCardWithSetupIntent(stripe, cardElement, email) {
+  if (WALKTHROUGH) throw new Error('setup-intent request failed'); // the "unreachable" answer, with no request
   // 1. SetupIntent from our backend. Failures here throw -> simulated fallback.
   const { client_secret: clientSecret, customer_id: customerId } = await fetchSetupIntent(email);
 

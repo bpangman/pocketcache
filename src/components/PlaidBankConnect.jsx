@@ -6,6 +6,7 @@ import { fetchPlaidLinkToken, loadPlaidLinkScript, openPlaidLinkWithToken } from
 import { BANKS } from '../pages/Onboarding';
 import { useShowDemoAffordances } from '../lib/demo';
 import { useApp } from '../store/AppContext';
+import { WALKTHROUGH, WT_MS, WT_BANKS, WT_BANK_LAST4 } from '../walkthrough/index.js';
 
 /**
  * PlaidBankConnect - real Plaid Link (sandbox) for the donor "which card
@@ -55,6 +56,7 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
   // Load Plaid's Link script as soon as this step mounts, not on click - so
   // the real flow opens instantly the moment the donor taps Connect.
   useEffect(() => {
+    if (WALKTHROUGH) return; // Plaid's script is never loaded
     loadPlaidLinkScript().catch(() => {
       // Quiet - a failed preload just means the click handler's own fetch
       // (which also needs the network) will surface the fallback path.
@@ -62,6 +64,7 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
   }, []);
 
   async function handleConnect() {
+    if (WALKTHROUGH) { setPhase('fallback'); return; } // straight to the in-place sample bank list
     setPhase('connecting');
     let linkToken;
     try {
@@ -84,6 +87,17 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
   }
 
   function handleFallbackSelect(bank) {
+    if (WALKTHROUGH) {
+      if (fallbackConnecting) return;
+      setFallbackConnecting(bank.id);
+      setTimeout(() => {
+        setFallbackConnecting(null);
+        // Shaped like a real checking account, so the bank can also be offered
+        // as the payment source and nothing downstream tags it "Practice mode".
+        onConnected?.({ name: bank.name, last4: WT_BANK_LAST4, brand: bank.name, institution: bank.name, source: 'plaid', accountType: 'depository', accountSubtype: 'checking' });
+      }, WT_MS.bank);
+      return;
+    }
     if (fallbackConnecting) return;
     setFallbackConnecting(bank.id);
     setTimeout(() => {
@@ -100,11 +114,19 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
       <div>
         {phase === 'fallback' ? (
           <>
+            {!WALKTHROUGH && (
             <div style={{ marginBottom: 10, padding: '9px 12px', borderRadius: 'var(--r-sm)', background: 'var(--warning-50)', border: '1px solid var(--warning-200)', fontSize: 13, color: 'var(--warning-800)', fontWeight: 600 }}>
               Practice mode - we could not reach the real bank connection right now, so this step is simulated.
             </div>
+            )}
+            {WALKTHROUGH && (
+              <div style={{ marginBottom: 10 }}>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: 'var(--ink)' }}>Choose your bank</p>
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--slate)' }}>Demo: pick any bank. Nothing is connected.</p>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2" style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
-              {BANKS.map(bank => (
+              {(WALKTHROUGH ? WT_BANKS : BANKS).map(bank => (
                 <button key={bank.id} type="button" onClick={() => handleFallbackSelect(bank)}
                   aria-busy={fallbackConnecting === bank.id ? 'true' : undefined}
                   className="pc-btn"
@@ -143,7 +165,7 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
                 ? <><Loader2 size={18} className="animate-spin" /> Opening your bank's sign-in…</>
                 : <><Landmark size={18} /> Connect your bank</>}
             </button>
-            {showTestHint && (
+            {showTestHint && !WALKTHROUGH && (
               <p style={{ margin: '0 0 4px', fontSize: 12, color: 'var(--slate)', textAlign: 'center' }}>
                 Test mode: use <strong>user_good</strong> / <strong>pass_good</strong>
               </p>
@@ -164,18 +186,26 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
     <div>
       {phase === 'fallback' ? (
         <>
+          {!WALKTHROUGH && (
           <div className="rounded-xl px-3 py-2.5 mb-1" style={{ background: 'var(--warning-50)', border: '1px solid var(--warning-200)' }}>
             <p className="text-xs font-semibold" style={{ color: 'var(--warning-800)' }}>
               Practice mode - we couldn&apos;t reach the real bank connection right now, so this step is simulated.
             </p>
           </div>
-          {BANKS.map(bank => (
+          )}
+          {WALKTHROUGH && (
+            <div className="px-1">
+              <p className="font-bold text-ink text-sm">Choose your bank</p>
+              <p className="text-xs" style={{ color: 'var(--slate)' }}>Demo: pick any bank. Nothing is connected.</p>
+            </div>
+          )}
+          {(WALKTHROUGH ? WT_BANKS : BANKS).map(bank => (
             <motion.button
               key={bank.id}
               whileTap={{ scale: 0.98 }}
               onClick={() => handleFallbackSelect(bank)}
               aria-busy={fallbackConnecting === bank.id ? 'true' : undefined}
-              className="w-full flex items-center gap-3 p-4 rounded-2xl text-left"
+              className={`w-full flex items-center gap-3 p-4 rounded-2xl text-left${WALKTHROUGH ? ' mt-2' : ''}`}
               style={{ background: 'var(--white)', border: '1px solid var(--line)', opacity: fallbackConnecting && fallbackConnecting !== bank.id ? 0.5 : 1 }}
             >
               <div className="w-11 h-11 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'var(--surface)' }}>
@@ -208,7 +238,7 @@ export default function PlaidBankConnect({ variant = 'app', onConnected, showDem
               ? <><Loader2 size={18} className="animate-spin" /> Opening your bank's sign-in…</>
               : <><Landmark size={18} /> Connect your bank</>}
           </motion.button>
-          {showTestHint && (
+          {showTestHint && !WALKTHROUGH && (
             <p className="text-xs text-center px-1 pt-2" style={{ color: 'var(--slate)' }}>
               Test mode: use <strong>user_good</strong> / <strong>pass_good</strong>
             </p>
