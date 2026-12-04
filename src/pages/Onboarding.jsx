@@ -3331,7 +3331,12 @@ export default function Onboarding() {
     if (isLast) {
       setStep('signup');
     } else {
-      setSlide(s => s + 1);
+      // WALKTHROUGH: a second tap during the slide change lands on the old
+      // slide's button (AnimatePresence keeps it on screen while it fades), and
+      // that button still holds the old `slide`. Two quick taps on the middle
+      // slide would push the index past the last slide and crash the screen,
+      // so a tap from a slide that is no longer current does nothing.
+      setSlide(s => (WALKTHROUGH && s !== slide ? s : s + 1));
     }
   }
 
