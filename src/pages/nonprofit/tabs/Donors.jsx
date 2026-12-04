@@ -7,6 +7,13 @@ import { DEMO_DONORS, ACTIVE_COUNT, PAUSED_COUNT, BELOW_MIN_COUNT } from '../npD
 import DemoPill from '../DemoPill';
 import { NpSheet, useNpLayout } from '../NpLayout';
 import { useNpDemoData } from '../useNpAdminActions';
+import { fmtCount } from '../../../lib/format';
+import { WALKTHROUGH } from '../../../walkthrough/index.js';
+
+// WALKTHROUGH (the web demo): the sample program's counts run into the
+// thousands, so they print with a thousands separator ("2,512 active").
+// Everywhere else a count prints exactly as it does today.
+const count = (n) => (WALKTHROUGH ? fmtCount(n) : n);
 
 function StatusChip({ status }) {
   const map = {
@@ -142,9 +149,9 @@ export default function Donors() {
     <>
       <div className="flex items-center justify-between mb-3">
         <div className="flex gap-4 text-sm text-ink-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          <span><strong className="font-bold" style={{ color: 'var(--green)' }}>{counts.active}</strong> active</span>
-          <span><strong className="font-bold text-slate">{counts.paused}</strong> paused</span>
-          <span><strong className="font-bold" style={{ color: 'var(--warning)' }}>{counts.belowMin}</strong> below min</span>
+          <span><strong className="font-bold" style={{ color: 'var(--green)' }}>{count(counts.active)}</strong> active</span>
+          <span><strong className="font-bold text-slate">{count(counts.paused)}</strong> paused</span>
+          <span><strong className="font-bold" style={{ color: 'var(--warning)' }}>{count(counts.belowMin)}</strong> below min</span>
         </div>
         <DemoPill />
       </div>
@@ -249,7 +256,7 @@ export default function Donors() {
       // Full-bleed in the phone column; a normal-sized button on desktop.
       style={{ color: accent, background: `${accent}14`, width: web ? 320 : '100%', minHeight: 44 }}
     >
-      Load more ({filtered.length - visible.length} remaining)
+      Load more ({count(filtered.length - visible.length)} remaining)
     </button>
   ) : null;
 

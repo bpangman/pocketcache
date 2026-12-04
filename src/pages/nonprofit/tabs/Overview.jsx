@@ -4,7 +4,7 @@ import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from 'recharts';
 import { AlertTriangle, CalendarDays, CheckCircle, Copy, Check, Hourglass, TrendingUp, Users } from 'lucide-react';
 import { useNp } from '../../../store/NpContext';
 import { useApp } from '../../../store/AppContext';
-import { fmtMoney } from '../../../lib/format';
+import { fmtMoney, fmtCount } from '../../../lib/format';
 import { nextChargeLabel } from '../../../lib/billing';
 import { findOrgByCode, getAppleApproval, setOrgAppleApproval } from '../../../store/orgStore';
 import { orgSignup } from '../../../lib/npApi';
@@ -20,20 +20,12 @@ import { useNpDemoData, serverOrgIdFor } from '../useNpAdminActions';
 import gmLogoUrl from '../../../assets/gm-logo.svg';
 import { copyText } from '../../../lib/clipboard';
 import { WALKTHROUGH } from '../../../walkthrough/index.js';
-import { walkthroughMatchCard } from '../../../walkthrough/orgData.js';
-import { NONPROFITS } from '../../../data/nonprofits';
 
-// WALKTHROUGH (the web demo): the sponsor card's three figures come from the
-// one sample match the donor screens also read, so both sides quote the same
-// match. Everywhere else this is null and nothing from walkthrough/ is called.
-const WT_MATCH_CARD = WALKTHROUGH ? walkthroughMatchCard(NONPROFITS[0].corporateMatch) : null;
-
-// WALKTHROUGH (the web demo): the sample program's headline figures ("$1,000.00"
-// this month, "$1,254.00" last month) are wider than the phone cards at the
-// regular sizes, so the first ran off the card edge and the second was cut to
-// "$1,25...". The phone layout is always 390 wide (ScaleFit REF_W), where the
-// sizes below fit with room to spare. Everywhere else these are null and the
-// figures keep the sizes they have today.
+// WALKTHROUGH (the web demo): the sample program's headline figures (this
+// month's total, last month's gross) are wider than the phone cards at the
+// regular sizes, so they ran off the card edge or were cut short. The phone
+// layout is always 390 wide (ScaleFit REF_W), so one size serves every device.
+// Everywhere else these are null and the figures keep the sizes they have today.
 const WT_HERO_FIGURE = WALKTHROUGH ? { fontSize: 32, lineHeight: 1 } : null;
 const wtStatValue = (value) => (WALKTHROUGH && String(value).length >= 9 ? { fontSize: 15, lineHeight: '20px' } : null);
 
@@ -254,7 +246,7 @@ export default function Overview() {
             <div className="flex items-start gap-6">
               <div>
                 <p className="text-white/70 text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.06em' }}>Active Donors</p>
-                <p className="text-5xl font-bold text-white mt-1" style={{ fontVariantNumeric: 'tabular-nums', ...WT_HERO_FIGURE }}>{activeCount}</p>
+                <p className="text-5xl font-bold text-white mt-1" style={{ fontVariantNumeric: 'tabular-nums', ...WT_HERO_FIGURE }}>{WALKTHROUGH ? fmtCount(activeCount) : activeCount}</p>
               </div>
               <div className="border-l border-white/25 pl-6">
                 <p className="text-white/70 text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.06em' }}>This Month</p>
@@ -325,7 +317,7 @@ export default function Overview() {
               <BarChart data={chartData} barSize={web ? 34 : 20}>
                 <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#5B6B80', fontSize: 11 }} />
                 <Tooltip
-                  formatter={v => [`${v} donors`, 'Active']}
+                  formatter={v => [`${WALKTHROUGH ? fmtCount(v) : v} donors`, 'Active']}
                   contentStyle={{ borderRadius: 12, border: '1px solid #E6EBF2', boxShadow: 'var(--shadow-2)' }}
                   cursor={{ fill: 'rgba(11,42,74,0.04)' }}
                 />
@@ -353,13 +345,13 @@ export default function Overview() {
               </div>
               <div className="min-w-0">
                 <p className="font-semibold text-ink text-sm">Example: GM Corporate Match</p>
-                <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>{WALKTHROUGH ? WT_MATCH_CARD.line : '$23,400 of $50,000 matched this month'}</p>
+                <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>$23,400 of $50,000 matched this month</p>
               </div>
             </div>
             <div className="h-1.5 rounded-pill overflow-hidden mb-2" style={{ background: 'var(--gold-50)' }}>
-              <div className="h-full rounded-pill" style={{ width: WALKTHROUGH ? WT_MATCH_CARD.barWidth : '47%', background: 'var(--gold)' }} />
+              <div className="h-full rounded-pill" style={{ width: '47%', background: 'var(--gold)' }} />
             </div>
-            <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>{WALKTHROUGH ? WT_MATCH_CARD.note : '47% used · $26,600 remaining · Resets next month'}</p>
+            <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>47% used · $26,600 remaining · Resets next month</p>
             <p className="text-slate text-[13px] mt-2">
               This is an example partnership. Have a corporate partner who&apos;d match donations? Add your own match campaign here.
             </p>

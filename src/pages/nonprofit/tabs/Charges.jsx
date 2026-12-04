@@ -3,11 +3,12 @@ import { motion } from 'framer-motion';
 import { ExternalLink, RefreshCw, AlertTriangle, Receipt } from 'lucide-react';
 import { useNp } from '../../../store/NpContext';
 import { CHARGE_HISTORY } from '../npDataSource';
-import { fmtMoney } from '../../../lib/format';
+import { fmtMoney, fmtCount } from '../../../lib/format';
 import { CHARGE_DAY, nextChargeLabel } from '../../../lib/billing';
 import DemoPill from '../DemoPill';
 import { NpPage, NpBlock, useNpLayout } from '../NpLayout';
 import { useNpDemoData } from '../useNpAdminActions';
+import { WALKTHROUGH } from '../../../walkthrough/index.js';
 
 function Row({ label, value, tone }) {
   const color = tone === 'plus' ? 'var(--green)' : tone === 'minus' ? 'var(--slate)' : tone === 'muted' ? 'var(--muted)' : 'var(--ink-2)';
@@ -108,7 +109,7 @@ export default function Charges() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="font-bold text-ink text-sm">{run.label}</p>
-                <p className="text-slate text-xs">{run.donorsCharged} donors charged</p>
+                <p className="text-slate text-xs">{WALKTHROUGH ? fmtCount(run.donorsCharged) : run.donorsCharged} donors charged</p>
               </div>
               <p className="font-bold text-xl" style={{ color: 'var(--green)', fontVariantNumeric: 'tabular-nums' }}>
                 ${fmtMoney(run.gross)}
