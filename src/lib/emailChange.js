@@ -22,7 +22,10 @@
 import { getSupabase } from './supa';
 import { WALKTHROUGH, wtWait, WT_MS } from '../walkthrough/index.js';
 
-// WALKTHROUGH only: the address an imitation change is waiting on (read once by pollConfirmed).
+// WALKTHROUGH only: the address the latest imitation change asked for. pollConfirmed
+// reports it as confirmed on every poll, the way the server keeps reporting a
+// confirmed address, so a poll whose answer is dropped (the sheet's timer
+// restarts when its parent re-renders) is simply answered again by the next.
 let wtPendingEmail = null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -87,7 +90,7 @@ export async function requestEmailChange(newEmail) {
  * @returns {Promise<{email:string|null, pending:string|null}>}
  */
 export async function pollConfirmed() {
-  if (WALKTHROUGH) { const email = wtPendingEmail; wtPendingEmail = null; return { email, pending: null }; }
+  if (WALKTHROUGH) return { email: wtPendingEmail, pending: null };
   const supabase = getSupabase();
   try {
     const { data, error } = await supabase.auth.getUser();
