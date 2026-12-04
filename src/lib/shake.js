@@ -56,6 +56,7 @@
 // accelerationIncludingGravity - no real hardware needed.
 
 import { useEffect, useRef } from 'react';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 const SPIKE_THRESHOLD = 9;    // m/s^2 of delta between samples that counts as a spike
 const SPIKES_TO_FIRE = 3;     // countable spikes required inside the window
@@ -86,6 +87,7 @@ export function useShakeDetector(onShake) {
   useEffect(() => { cbRef.current = onShake; });
 
   useEffect(() => {
+    if (WALKTHROUGH) return undefined; // nothing armed: no motion-permission prompt, no demo-mode toast
     if (typeof window === 'undefined' || typeof window.DeviceMotionEvent === 'undefined') {
       return undefined; // no motion events here - Settings toggle only
     }

@@ -13,7 +13,7 @@ import { PREVIEW_NOTE } from './Overview';
 import { MONTHLY_FLOOR } from '../../../lib/billing';
 import { orgSignup } from '../../../lib/npApi';
 import { requestEmailChange, pollConfirmed, syncServerEmail, hasRealSession, isValidEmail, emailDomain } from '../../../lib/emailChange';
-import { WALKTHROUGH, wtNotice } from '../../../walkthrough/index.js';
+import { WALKTHROUGH, wtNotice, WT_MS } from '../../../walkthrough/index.js';
 
 const PRESET_COLORS = [
   '#003865', '#0D9488', '#059669', '#2563EB', '#4F46E5',
@@ -66,7 +66,7 @@ function ChangeAdminEmailModal({ show, onClose, currentEmail, orgId, onChanged }
         onChanged?.(newEmail.trim());
         setStage('done');
       }
-    }, 4000);
+    }, WALKTHROUGH ? WT_MS.emailChange : 4000);
     return () => { cancelled = true; clearInterval(id); };
   }, [stage, newEmail, currentEmail, orgId, onChanged]);
 

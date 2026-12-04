@@ -21,6 +21,7 @@ import Share from '../pages/Share';
 import Settings from '../pages/Settings';
 import { useShakeDetector } from '../lib/shake';
 import { DEMO_TOASTS } from '../lib/donorContent';
+import { WALKTHROUGH, wtNotice } from '../walkthrough/index.js';
 
 const SUPPORT_EMAIL = 'support@pocketcache.app';
 
@@ -42,6 +43,7 @@ import PendingOrgPrompt from './PendingOrgPrompt';
  * pages/Settings.jsx's contact-support row; keep the two in step.
  */
 function contactSupport() {
+  if (WALKTHROUGH) { wtNotice('email'); return; }
   window.location.href = `mailto:${SUPPORT_EMAIL}`;
 }
 

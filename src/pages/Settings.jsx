@@ -37,6 +37,7 @@ import { MONTHLY_DATA } from '../data/transactions';
 import { DEMO_USER } from '../data/derived';
 import { biometricEnrolled, biometricEnroll, biometricDisable, markSessionUnlocked } from '../lib/biometric';
 import { requestEmailChange, pollConfirmed, syncServerEmail, hasRealSession, isValidEmail } from '../lib/emailChange';
+import { WALKTHROUGH, wtNotice, WT_MS } from '../walkthrough/index.js';
 
 const SUPPORT_EMAIL = 'support@pocketcache.app';
 
@@ -56,6 +57,7 @@ const CLOSE_ERROR = "We couldn't close your account right now. Please try again,
  * AppShell.jsx's account sheet; keep the two in step.
  */
 function contactSupport() {
+  if (WALKTHROUGH) { wtNotice('email'); return; }
   window.location.href = `mailto:${SUPPORT_EMAIL}`;
 }
 
@@ -494,7 +496,7 @@ function PrivacySheet({
                 icon={<FileText size={18} />}
                 label="Privacy Policy"
                 sub="Read our full data practices"
-                onPress={() => window.open('/legal/privacy/', '_blank')}
+                onPress={() => (WALKTHROUGH ? wtNotice('privacy') : window.open('/legal/privacy/', '_blank'))}
                 right={<ExternalLink size={14} className="shrink-0" style={{ color: 'var(--muted)' }} aria-hidden="true" />}
               />
               {hairline}
@@ -502,7 +504,7 @@ function PrivacySheet({
                 icon={<FileText size={18} />}
                 label="Terms of Service"
                 sub="Review your user agreement"
-                onPress={() => window.open('/legal/terms/', '_blank')}
+                onPress={() => (WALKTHROUGH ? wtNotice('terms') : window.open('/legal/terms/', '_blank'))}
                 right={<ExternalLink size={14} className="shrink-0" style={{ color: 'var(--muted)' }} aria-hidden="true" />}
               />
             </div>
@@ -1010,7 +1012,7 @@ function TrackCardSheet({ show, onClose, currentCard, onConnected, showDemo }) {
                 variant="app"
                 onConnected={card => setConnected(normalizeTrackedCard(card))}
               />
-              {showDemo && (
+              {showDemo && !WALKTHROUGH && (
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.98 }}
@@ -1102,7 +1104,7 @@ function ChangePaymentSheet({ show, onClose, brand, onMethodChanged, nonprofit, 
 
   function handleConfirm() {
     const opt = PAYMENT_METHOD_OPTIONS.find(o => o.id === selected);
-    const method = { type: selected, label: opt?.label ?? selected, last4: null, simulated: !!opt?.demoOnly };
+    const method = { type: selected, label: opt?.label ?? selected, last4: null, simulated: !!opt?.demoOnly && !WALKTHROUGH };
     onMethodChanged(method);
     onClose();
     setSelected(null);
@@ -1210,7 +1212,7 @@ function ChangeEmailSheet({ show, onClose, brand, currentEmail, onChanged }) {
         onChanged?.(newEmail.trim());
         setStage('done');
       }
-    }, 4000);
+    }, WALKTHROUGH ? WT_MS.emailChange : 4000);
     return () => { cancelled = true; clearInterval(id); };
   }, [stage, newEmail, currentEmail, onChanged]);
 
@@ -1480,6 +1482,7 @@ export default function Settings() {
   // the monthly series is the demo dataset only while demo numbers are showing;
   // a real account gets an empty list and a note until the server export lands.
   function handleDownloadData() {
+    if (WALKTHROUGH) { wtNotice('download'); return; }
     const data = {
       exportedAt: new Date().toISOString(),
       user: {
@@ -1606,6 +1609,8 @@ export default function Settings() {
             onPress={() => setShowChangeEmail(true)}
             right={CHEVRON}
           />
+          {/* WALKTHROUGH: sample data is always on and the label outside the phone says so. */}
+          {!WALKTHROUGH && (<>
           {HAIRLINE}
           {/* Demo mode: wired to the AppContext demoMode contract (setDemoMode).
               Optional-chained so it stays a safe no-op until that contract
@@ -1616,6 +1621,7 @@ export default function Settings() {
             sub="Show sample numbers for demos. Your real account data is untouched. Shaking the phone also toggles it."
             toggle={{ checked: !!demoMode, onChange: v => setDemoMode?.(v) }}
           />
+          </>)}
         </motion.div>
 
         {/* Round-up settings */}

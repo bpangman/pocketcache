@@ -9,6 +9,7 @@ import { monthsGiving, FIRST_MONTH_LABEL } from '../data/derived';
 import { fmtMoney } from '../lib/format';
 import { copyText } from '../lib/clipboard';
 import { safeBottomAtLeast } from '../lib/safeArea';
+import { WALKTHROUGH, wtNotice } from '../walkthrough/index.js';
 
 export default function Share() {
   const { selectedNonprofit, totalDonated, showToast, demoActive } = useApp();
@@ -51,6 +52,7 @@ export default function Share() {
   // design - anything else falls back to copying the link, with an honest
   // toast either way.
   async function handleShare() {
+    if (WALKTHROUGH) { wtNotice('share'); return; }
     if (navigator.share) {
       try {
         await navigator.share({ title: brand.appName, text: shareText, url: shareUrl });
@@ -70,6 +72,7 @@ export default function Share() {
   // Support row does. Subject is encoded too - a space-bearing app name used
   // to go into the URL raw.
   function emailFriend() {
+    if (WALKTHROUGH) { wtNotice('email'); return; }
     window.location.href = 'mailto:?subject=' + encodeURIComponent('Join me on ' + brand.appName)
       + '&body=' + encodeURIComponent(shareText + '\n' + shareUrl);
   }

@@ -22,6 +22,7 @@ import { Z, scrim, centered, subscribeSheetOpen, isAnySheetOpen } from './lib/ov
 import { safeBottom } from './lib/safeArea';
 import { LaunchSplash } from './components/SplashAnimation';
 import { WALKTHROUGH } from './walkthrough/index.js';
+import WalkthroughLabel from './walkthrough/WalkthroughLabel.jsx';
 
 // ─── Route-level code splitting ───────────────────────────────────────────────
 //
@@ -75,6 +76,10 @@ const WebReactivate = lazyChunk(() => import('./pages/WebReactivate'));
 const OrgLandingPage = lazyChunk(() => import('./pages/OrgLandingPage'));
 const PlatformAdmin = lazyChunk(() => import('./pages/PlatformAdmin'));
 const WebAdminSignIn = lazyChunk(() => import('./pages/WebPortalPages').then(m => ({ default: m.WebAdminSignIn })));
+// WALKTHROUGH only: the "In the real app this opens X" sheet, as its own chunk so
+// the iPhone app never fetches it. If it cannot be fetched the exit is still
+// stopped (walkthrough/exitsNet.js); only the sentence is missing.
+const WalkthroughNotice = lazy(() => import('./walkthrough/WalkthroughNotice.jsx').catch(() => ({ default: () => null })));
 
 // Warm a chunk the user is about to need, so the hop into it never waits on the
 // network. Fire-and-forget: a failed warm-up is retried for real by lazyChunk.
@@ -481,6 +486,7 @@ function AppContent() {
     <div className="w-full h-full relative">
       <AppSurfaces />
       <LaunchSplash />
+      {WALKTHROUGH && <Suspense fallback={null}><WalkthroughNotice /></Suspense>}
     </div>
   );
 }
@@ -671,6 +677,7 @@ function PhoneFrame({ children, compact = false }) {
           </div>
         </motion.div>
 
+        {WALKTHROUGH && <WalkthroughLabel variant="pill" />}
         {/* Device chip picker  -  between wordmark and frame (desktop only) */}
         {!compact && <DevicePicker selected={deviceId} onChange={handleDeviceChange} />}
 
@@ -722,7 +729,7 @@ function PhoneFrame({ children, compact = false }) {
         </motion.div>
 
         <p className="text-xs text-center max-w-xs" style={{ color: 'rgba(255,255,255,0.6)', margin: 0 }}>
-          Interactive prototype · BGCA tenant demo
+          {WALKTHROUGH ? 'Refresh the page to start the demo over.' : 'Interactive prototype · BGCA tenant demo'}
         </p>
       </div>
     </div>
@@ -1056,7 +1063,14 @@ function ThemedApp() {
       <ThemeProvider>
         <DemoShellContext.Provider value={true}>
           {wtFullBleed
-            ? <ScaleFit><AppContent /></ScaleFit>
+            ? (
+              <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#0B2A4A' }}>
+                <WalkthroughLabel variant="strip" />
+                <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+                  <ScaleFit reserveTop="(24px + env(safe-area-inset-top, 0px))"><AppContent /></ScaleFit>
+                </div>
+              </div>
+            )
             : <PhoneFrame><AppContent /></PhoneFrame>}
         </DemoShellContext.Provider>
       </ThemeProvider>

@@ -59,8 +59,13 @@ function useViewportWidth() {
  *   - Skips window/ResizeObserver measurement; uses viewport.{width,height} directly.
  *   - Renders a 100%/100% wrapper (no safe-area insets, no full-window sizing).
  *   - All scale math is identical.
+ *
+ * When `reserveTop` is provided (WALKTHROUGH only - the demo label strip above
+ * the app, see App.jsx): a CSS length in brackets that something above this box
+ * already takes. The box is that much shorter than the window, and the top
+ * safe-area inset is not handed to the app a second time (the strip took it).
  */
-export default function ScaleFit({ children, viewport }) {
+export default function ScaleFit({ children, viewport, reserveTop = null }) {
   const windowVw = useViewportWidth();
   const contentRef = useRef(null);
 
@@ -117,7 +122,7 @@ export default function ScaleFit({ children, viewport }) {
       ref={contentRef}
       style={{
         width: '100vw',
-        height: '100dvh',
+        height: reserveTop ? `calc(100dvh - ${reserveTop})` : '100dvh',
         background: 'linear-gradient(135deg, #0B2A4A 0%, #003865 50%, #0B2A4A 100%)',
         overflow: 'hidden',
         overscrollBehavior: 'none',
@@ -135,7 +140,7 @@ export default function ScaleFit({ children, viewport }) {
        */}
       <div
         style={{
-          '--pc-safe-top': `calc(env(safe-area-inset-top) / ${scale})`,
+          '--pc-safe-top': reserveTop ? '0px' : `calc(env(safe-area-inset-top) / ${scale})`,
           '--pc-safe-bottom': `calc(env(safe-area-inset-bottom) / ${scale})`,
           position: 'absolute',
           top: 0,
