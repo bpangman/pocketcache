@@ -312,7 +312,7 @@ function SampleCardForm({
   onSuccess,
   onCancel,
   submitLabel = 'Add Card',
-  loadingLabel = 'Saving card securely…',
+  loadingLabel = 'Adding sample card…', // not "Saving": the label outside the phone says nothing is saved
   brand,
 }) {
   const [loading, setLoading] = useState(false);
