@@ -27,9 +27,23 @@ export function wtWait(ms) {
 }
 
 /** Sign out, delete account, close account: a walkthrough restart is a plain
- *  reload, which boot.js turns into a first load on the fork. */
+ *  reload, which boot.js turns into a first load on the fork.
+ *
+ *  The reload is asked for more than once on purpose. The sheet or menu that
+ *  held the button closes in the same tap and unwinds its own history entry
+ *  with history.back() (lib/stepHistory.js). In Chromium that step back
+ *  cancels a reload that has not gone through yet, and the visitor would stay
+ *  signed in on the same screen. So: ask now, ask again as soon as that step
+ *  back has landed, and once more on a short timer. A reload that did go
+ *  through takes the listener and the timers away with the page. */
 export function wtRestart() {
-  window.location.reload();
+  const reload = () => {
+    try { window.location.reload(); } catch { /* nothing else to try */ }
+  };
+  try { window.addEventListener('popstate', () => { setTimeout(reload, 0); }); } catch { /* the timers still ask */ }
+  reload();
+  setTimeout(reload, 300);
+  setTimeout(reload, 1200);
 }
 
 export const WT_DONOR = { name: 'Alex', email: 'alex@example.com', state: 'TX' };
