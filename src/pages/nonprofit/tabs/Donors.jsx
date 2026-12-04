@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, X, ChevronRight, Users } from 'lucide-react';
 import { useNp } from '../../../store/NpContext';
-import { DEMO_DONORS, ACTIVE_COUNT, PAUSED_COUNT, BELOW_MIN_COUNT } from '../demoData';
+import { DEMO_DONORS, ACTIVE_COUNT, PAUSED_COUNT, BELOW_MIN_COUNT } from '../npDataSource';
 import DemoPill from '../DemoPill';
 import { NpSheet, useNpLayout } from '../NpLayout';
 import { useNpDemoData } from '../useNpAdminActions';

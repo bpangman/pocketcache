@@ -9,6 +9,8 @@ import OrgLogo from '../components/OrgLogo';
 import { fmtMoney } from '../lib/format';
 import { categoryIcon } from '../lib/categoryEmoji';
 import { safeBottomAtLeast } from '../lib/safeArea';
+import { WALKTHROUGH } from '../walkthrough/index.js';
+import { wtTaxYear } from '../walkthrough/donorData.js';
 
 /** Positive money is always green (BRANDING.md rule 2) - semantic, not brand. */
 const GREEN = 'var(--green)';
@@ -73,7 +75,7 @@ export default function Activity() {
   // The server returns at most the latest 10 rows but counts the whole cycle,
   // so the pill counts from realRoundupsCount - summing the 10 visible rows
   // undercounted a donor with 40 purchases by 30.
-  const txCount = demoActive ? rows.length : (Number.isFinite(realRoundupsCount) ? realRoundupsCount : rows.length);
+  const txCount = demoActive ? (WALKTHROUGH ? rows.filter(r => !r.gift).length : rows.length) : (Number.isFinite(realRoundupsCount) ? realRoundupsCount : rows.length);
   const listTruncated = !demoActive && txCount > rows.length && rows.length > 0;
   // Raw sum of round-ups before any multiplier  -  the exported constant for
   // the demo dataset; for a real account the server's own base total when it
@@ -104,7 +106,7 @@ export default function Activity() {
   // charged yet, so counting it would overstate what a donor can substantiate).
   // A real account has ZERO completed months of charge history - honest zeros,
   // never the demo dataset's totals.
-  const taxYear = new Date().getFullYear();
+  const taxYear = WALKTHROUGH ? wtTaxYear(demoData.monthlyData) : new Date().getFullYear();
   const tax = demoActive
     ? taxYearSummary(pendingRoundUps, taxYear, demoData.monthlyData)
     : { donated: 0, months: 0, feeMonths: 0 };
@@ -308,7 +310,7 @@ export default function Activity() {
                     <p className="text-slate text-xs">{tx.category}</p>
                   </div>
                   <div className="text-right shrink-0 tabular-nums">
-                    <p className="text-slate text-xs">-${fmtMoney(tx.amount)}</p>
+                    {(!WALKTHROUGH || !tx.gift) && (<p className="text-slate text-xs">-${fmtMoney(tx.amount)}</p>)}
                     <p className="text-sm font-bold" style={{ color: GREEN }}>+${fmtMoney(tx.roundUp)}</p>
                   </div>
                 </div>

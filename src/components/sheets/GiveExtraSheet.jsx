@@ -6,6 +6,7 @@ import { safeBottomAtLeast } from '../../lib/safeArea';
 import { LARGE_DONATION_THRESHOLD, processingCoverFor } from '../../lib/billing';
 import { fmtMoney, fmtMoneyWhole } from '../../lib/format';
 import { CheckCircle } from 'lucide-react';
+import { WALKTHROUGH } from '../../walkthrough/index.js';
 
 const BOOST_PRESETS = [1, 5, 10, 25];
 
@@ -179,14 +180,14 @@ export default function GiveExtraSheet({ show, onClose, onConfirm, nonprofit, br
         {/* Where the gift lands. A real pledge stores just the gift amount and
             joins the next monthly charge; demo keeps the itemised gift-plus-
             cover view with the same "next monthly charge" framing. */}
-        {valid && !demoActive && (
+        {valid && (WALKTHROUGH || !demoActive) && (
           <div className="rounded-input p-4 mb-4" style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
             <p className="text-ink-2 text-sm leading-relaxed">
               Your ${displayAmount} gift joins your next monthly round-up charge - nothing is charged today.
             </p>
           </div>
         )}
-        {valid && demoActive && (
+        {valid && demoActive && !WALKTHROUGH && (
           <div className="rounded-input p-4 mb-4 space-y-2" style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
             <div className="flex justify-between text-sm">
               <span className="text-ink-2">Gift to {orgShort}</span>

@@ -28,6 +28,7 @@ import GiveExtraSheet from '../components/sheets/GiveExtraSheet';
 import { submitGiveExtra } from '../lib/engagement';
 import BoostToast, { TOAST_BOTTOM } from '../components/sheets/BoostToast';
 import BecomeMatchSponsorSheet from '../components/sheets/BecomeMatchSponsorSheet';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 // ─── Skipped-cycle copy  -  SHARED with the web portal ───────────────────────
 // The sentences themselves now live in lib/donorContent, next to every other
@@ -281,7 +282,7 @@ export default function Dashboard() {
   // Demo-dataset stats - byte-identical to the old data/derived constants.
   const { monthsGiving, momChange, totalRoundupsCount, avgPerMonth, sinceLabel } = demoData;
   const brand = useTheme();
-  const [seenMilestoneAmount, setSeenMilestoneAmount] = useState(() => loadKey('pc_seen_milestone', 0));
+  const [seenMilestoneAmount, setSeenMilestoneAmount] = useState(() => loadKey('pc_seen_milestone', WALKTHROUGH ? 50 : 0));
   const [showBoost, setShowBoost] = useState(false);
   const [showSponsorSheet, setShowSponsorSheet] = useState(false);
   const [boostToast, setBoostToast] = useState(null);
@@ -469,7 +470,7 @@ export default function Dashboard() {
   // What "Adjust this charge" acts on, the web EstimateCard's canAdjust rule:
   // the LOCKED amount during the review window (nothing to adjust when it
   // rolled forward), the accruing total otherwise (nothing under the floor).
-  const canAdjust = locked ? !lockedRolled : !belowMinimum;
+  const canAdjust = locked ? (!lockedRolled && !WALKTHROUGH) : !belowMinimum;
   const adjustBase = locked ? locked.roundUps : pendingRoundUps;
   const adjustEffective = locked
     ? effectiveCharge({ pendingRoundUps: locked.roundUps, monthlyCap, chargeAdjustment })
@@ -550,7 +551,7 @@ export default function Dashboard() {
               {brand.appName}
             </h1>
             {/* The one demo marker on this screen (Settings toggle / phone shake). */}
-            {demoMode && (
+            {demoMode && !WALKTHROUGH && (
               <span data-testid="demo-mode-pill" className="text-[11px] font-bold uppercase tracking-[0.06em] px-2 py-0.5 rounded-pill bg-amber-300/90 text-amber-900">
                 Demo
               </span>

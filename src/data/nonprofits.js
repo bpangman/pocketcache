@@ -3,8 +3,10 @@
 // logoUrl: import local assets so Vite resolves the base path correctly on deploy.
 import bgcaLogoUrl from '../assets/bgca-logo.png';
 import gmLogoUrl from '../assets/gm-logo.svg';
+import { WALKTHROUGH } from '../walkthrough/index.js';
+import { walkthroughOrg } from '../walkthrough/orgData.js';
 
-export const NONPROFITS = [
+const SEEDED_NONPROFITS = [
   {
     id: 'bgca',
     name: "Boys & Girls Clubs of America",
@@ -65,6 +67,11 @@ export const NONPROFITS = [
     },
   },
 ];
+
+// WALKTHROUGH (the web demo): the same nonprofit with a generic example sponsor
+// and the sample program's own totals (walkthrough/orgData.js). Everywhere
+// else NONPROFITS is the seeded list itself, the same array as before.
+export const NONPROFITS = WALKTHROUGH ? [walkthroughOrg(SEEDED_NONPROFITS[0])] : SEEDED_NONPROFITS;
 
 // Default white-label brand (before any cause is chosen)
 export const DEFAULT_BRAND = {

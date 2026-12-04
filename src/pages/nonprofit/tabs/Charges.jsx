@@ -2,7 +2,7 @@
 import { motion } from 'framer-motion';
 import { ExternalLink, RefreshCw, AlertTriangle, Receipt } from 'lucide-react';
 import { useNp } from '../../../store/NpContext';
-import { CHARGE_HISTORY } from '../demoData';
+import { CHARGE_HISTORY } from '../npDataSource';
 import { fmtMoney } from '../../../lib/format';
 import { CHARGE_DAY, nextChargeLabel } from '../../../lib/billing';
 import DemoPill from '../DemoPill';

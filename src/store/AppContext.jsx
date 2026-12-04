@@ -9,7 +9,8 @@ import { DEMO_DATASET } from '../lib/donorContent';
 import { buildIdentity, greetingNameFor } from '../lib/donorAuth';
 import { fmtFreshness } from '../lib/format';
 import { getSupabase } from '../lib/supa';
-import { WALKTHROUGH, wtRestart } from '../walkthrough/index.js';
+import { WALKTHROUGH, wtRestart, WT_CARDS, WT_TRACKED_CARD, WT_PAYMENT_METHOD } from '../walkthrough/index.js';
+import { walkthroughDataset } from '../walkthrough/donorData.js';
 
 // Donor-scoped keys — cleared on donor-account deletion; identity/admin keys survive.
 // 'pc_skip_next' is the retired forever-boolean: kept in the list so the wipe
@@ -304,9 +305,14 @@ export function AppProvider({ children }) {
     removeKeys(['pc_demo_level']);
     setDemoModeState(on);
   }
+  // WALKTHROUGH only: the Give Extra gifts made since this page loaded, newest
+  // first. Kept in memory, so a reload starts the sample account fresh. Outside
+  // the walkthrough the list is never written and stays empty.
+  const [wtExtras, setWtExtras] = useState([]);
+  const wtExtrasTotal = parseFloat(wtExtras.reduce((s, g) => s + g.amount, 0).toFixed(2));
   // The demo dataset - one rich dataset now, shared by demo mode and the
   // no-account prototype experience (see lib/donorContent.js DEMO_DATASET).
-  const demoData = DEMO_DATASET;
+  const demoData = useMemo(() => (WALKTHROUGH ? walkthroughDataset(wtExtras) : DEMO_DATASET), [wtExtras]);
 
   // A REAL account (a real Supabase identity - see `hasAccount` below) has no
   // real charge-history data source wired up yet (no billing-history sync
@@ -691,24 +697,24 @@ export function AppProvider({ children }) {
   //     monthly charge; dashboards add it to their month figure.
   //   giveExtraLifetime - every pledge ever (pending + charged); folded into
   //     the lifetime total below.
-  const giveExtraPending = !demoActive ? (realRoundups?.give_extras?.pending_cents ?? 0) / 100 : 0;
-  const giveExtraLifetime = !demoActive ? (realRoundups?.give_extras?.lifetime_cents ?? 0) / 100 : 0;
+  const giveExtraPending = WALKTHROUGH ? wtExtrasTotal : !demoActive ? (realRoundups?.give_extras?.pending_cents ?? 0) / 100 : 0;
+  const giveExtraLifetime = WALKTHROUGH ? wtExtrasTotal : !demoActive ? (realRoundups?.give_extras?.lifetime_cents ?? 0) / 100 : 0;
   // What the dashboards display as the lifetime total: the demo dataset's
   // rich figure while demo mode is on for a REAL account (their honest total
   // is preserved untouched underneath), otherwise the account's own total
   // plus their real give-extra pledges (server-side truth, so the figure is
   // right across devices - the real Give Extra flow deliberately does NOT
   // call boostDonation, which would double-count against this).
-  const displayTotalDonated = (demoMode && hasAccount)
+  const displayTotalDonated = WALKTHROUGH ? parseFloat((demoData.priorMonthsSum + wtExtrasTotal).toFixed(2)) : (demoMode && hasAccount)
     ? demoData.priorMonthsSum
     : parseFloat((totalDonated + giveExtraLifetime).toFixed(2));
 
   // Cards: the stored value wins; the 4242 placeholders appear ONLY as a
   // demo overlay. A real account that linked nothing reads null / [], and
   // Settings renders its "Link one" rows instead of a fake Active card.
-  const trackedCard = trackedCardStored ?? (demoActive ? DEFAULT_TRACKED_CARD : null);
-  const paymentMethod = paymentMethodStored ?? (demoActive ? DEFAULT_PAYMENT_METHOD : null);
-  const linkedCards = linkedCardsStored.length > 0 ? linkedCardsStored : (demoActive ? DEMO_CARDS : []);
+  const trackedCard = trackedCardStored ?? (demoActive ? (WALKTHROUGH ? WT_TRACKED_CARD : DEFAULT_TRACKED_CARD) : null);
+  const paymentMethod = paymentMethodStored ?? (demoActive ? (WALKTHROUGH ? WT_PAYMENT_METHOD : DEFAULT_PAYMENT_METHOD) : null);
+  const linkedCards = linkedCardsStored.length > 0 ? linkedCardsStored : (demoActive ? (WALKTHROUGH ? WT_CARDS : DEMO_CARDS) : []);
 
   const selectedNonprofit = useMemo(
     () => findOrgByCode(selectedNonprofitId),
@@ -808,6 +814,7 @@ export function AppProvider({ children }) {
   }
 
   function boostDonation(amount) {
+    if (WALKTHROUGH) { setWtExtras(list => [{ amount }, ...list]); return; } // the gift shows as a pending extra and a row in Activity; nothing is stored
     setTotalDonated(prev => {
       const next = parseFloat((prev + amount).toFixed(2));
       saveKey('pc_total_donated', next);
@@ -918,7 +925,7 @@ export function AppProvider({ children }) {
     // donor's progress alone. Real charge-history sync does not exist yet
     // (see PRELAUNCH.md) - once it does, load the real total here instead of
     // hardcoding 0, same as the totalDonated initializer above.
-    if (stub && !hasAccount) {
+    if (stub && !hasAccount && !WALKTHROUGH) { // the walkthrough's total is the sample dataset's, never the stored one
       setTotalDonated(0);
       saveKey('pc_total_donated', 0);
       removeKeys(['pc_seen_milestone']);

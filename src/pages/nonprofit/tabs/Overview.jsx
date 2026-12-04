@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion'; // eslint-disable-line no-unused-vars
 import { BarChart, Bar, ResponsiveContainer, XAxis, Tooltip } from 'recharts';
-import { AlertTriangle, CalendarDays, CheckCircle, Copy, Check, Hourglass, TrendingUp, Users } from 'lucide-react';
+import { AlertTriangle, Building2, CalendarDays, CheckCircle, Copy, Check, Hourglass, TrendingUp, Users } from 'lucide-react';
 import { useNp } from '../../../store/NpContext';
 import { useApp } from '../../../store/AppContext';
 import { fmtMoney } from '../../../lib/format';
@@ -12,13 +12,14 @@ import { APPLE_TEAM_ID, BENEVITY_PORTAL_URL } from '../../../lib/npSignup';
 import {
   ACTIVE_COUNT, MTD_TOTAL,
   LAST_MONTH_GROSS, AVG_PER_DONOR, FAILED_COUNT, GROWTH_CHART,
-} from '../demoData';
+} from '../npDataSource';
 import DemoPill from '../DemoPill';
 import Button from '../../../components/ui/Button';
 import { NpPage, NpBlock, useNpLayout } from '../NpLayout';
 import { useNpDemoData, serverOrgIdFor } from '../useNpAdminActions';
 import gmLogoUrl from '../../../assets/gm-logo.svg';
 import { copyText } from '../../../lib/clipboard';
+import { WALKTHROUGH } from '../../../walkthrough/index.js';
 
 // Six empty months so the chart keeps its axis (and its height) while a real
 // org has no donors yet - a blank card would read as a loading failure.
@@ -332,17 +333,17 @@ export default function Overview() {
           >
             <div className="flex items-center gap-3 mb-3">
               <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0" style={{ border: '1px solid var(--line)', boxShadow: 'var(--shadow-1)' }}>
-                <img src={gmLogoUrl} alt="GM" style={{ height: 26, objectFit: 'contain' }} />
+                {WALKTHROUGH ? <Building2 size={18} style={{ color: 'var(--gold-700)' }} aria-hidden="true" /> : <img src={gmLogoUrl} alt="GM" style={{ height: 26, objectFit: 'contain' }} />}
               </div>
               <div className="min-w-0">
-                <p className="font-semibold text-ink text-sm">Example: GM Corporate Match</p>
-                <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>$23,400 of $50,000 matched this month</p>
+                <p className="font-semibold text-ink text-sm">{WALKTHROUGH ? 'Example: Community Partner match' : 'Example: GM Corporate Match'}</p>
+                <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>{WALKTHROUGH ? '$1,000 of $2,000 matched this month' : '$23,400 of $50,000 matched this month'}</p>
               </div>
             </div>
             <div className="h-1.5 rounded-pill overflow-hidden mb-2" style={{ background: 'var(--gold-50)' }}>
-              <div className="h-full rounded-pill" style={{ width: '47%', background: 'var(--gold)' }} />
+              <div className="h-full rounded-pill" style={{ width: WALKTHROUGH ? '50%' : '47%', background: 'var(--gold)' }} />
             </div>
-            <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>47% used · $26,600 remaining · Resets next month</p>
+            <p className="text-slate text-xs" style={{ fontVariantNumeric: 'tabular-nums' }}>{WALKTHROUGH ? '50% used · $1,000 remaining · Resets next month' : '47% used · $26,600 remaining · Resets next month'}</p>
             <p className="text-slate text-[13px] mt-2">
               This is an example partnership. Have a corporate partner who&apos;d match donations? Add your own match campaign here.
             </p>

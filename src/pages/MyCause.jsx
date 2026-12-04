@@ -17,6 +17,7 @@ import { fmtMoneyCompact } from '../lib/format';
 // Both surfaces now read the single implementation in lib/donorContent.
 import { impactTier, isMatchVisible } from '../lib/donorContent';
 import { safeBottomAtLeast } from '../lib/safeArea';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 /**
  * PocketCache teal for the sponsor row's icon chip. The org's own brand colour
@@ -272,7 +273,7 @@ export default function MyCause() {
           <div className="flex-1 min-w-0">
             <p className="text-slate text-[11px] font-semibold uppercase tracking-[0.06em] mb-1">Your Impact</p>
             <p className="text-ink-2 text-sm leading-relaxed" data-testid="impact-tier">
-              {impactTier(totalDonated, np.shortName)}
+              {impactTier(WALKTHROUGH ? 0 : totalDonated, np.shortName)}
             </p>
           </div>
         </motion.div>
