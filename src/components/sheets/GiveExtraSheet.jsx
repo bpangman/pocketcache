@@ -46,7 +46,9 @@ export default function GiveExtraSheet({ show, onClose, onConfirm, nonprofit, br
   const [coverProcessing, setCoverProcessing] = useState(true);
   const inputRef = useRef(null);
   const amount = custom ? parseFloat(custom) : selected;
-  const valid = amount > 0 && !isNaN(amount);
+  // WALKTHROUGH: a gift is counted in whole cents (AppContext boostDonation), so
+  // an amount that rounds to no cents is not a gift: no button, no thank-you.
+  const valid = amount > 0 && !isNaN(amount) && (!WALKTHROUGH || Math.round(amount * 100) > 0);
   const isLarge = valid && amount >= LARGE_DONATION_THRESHOLD;
 
   // Card-processing cost comes from lib/billing, the single source of the rate.
