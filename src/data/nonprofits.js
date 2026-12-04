@@ -68,8 +68,8 @@ const SEEDED_NONPROFITS = [
   },
 ];
 
-// WALKTHROUGH (the web demo): the same nonprofit with a generic example sponsor
-// and the sample program's own totals (walkthrough/orgData.js). Everywhere
+// WALKTHROUGH (the web demo): the same nonprofit and the same example sponsor,
+// with the sample program's own totals (walkthrough/orgData.js). Everywhere
 // else NONPROFITS is the seeded list itself, the same array as before.
 export const NONPROFITS = WALKTHROUGH ? [walkthroughOrg(SEEDED_NONPROFITS[0])] : SEEDED_NONPROFITS;
 

@@ -15,6 +15,7 @@ export const NOTICE_TEXT = {
   license: 'This opens the Nonprofit License.',
   'stripe-dashboard': 'This opens your Stripe dashboard.',
   benevity: 'This opens the Benevity Causes Portal.',
+  sponsor: "This opens the match sponsor's own website.",
   email: 'This opens your email app with a message ready to send.',
   share: "This opens your phone's share menu.",
   download: 'This downloads a copy of your data.',
@@ -76,5 +77,7 @@ export function noticeKindForUrl(url) {
   if (path.includes('/legal/nonprofit-license')) return 'license';
   if (host === 'dashboard.stripe.com') return 'stripe-dashboard';
   if (host === 'causes.benevity.org') return 'benevity';
+  // The sample match sponsor's site (the link on the match card and its sheet).
+  if (host === 'gm.com' || host.endsWith('.gm.com')) return 'sponsor';
   return 'other';
 }

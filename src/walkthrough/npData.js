@@ -40,8 +40,9 @@ const BELOW_MIN_MONTHLY_CENTS = [150, 210, 270, 330, 390];
 // The two donors whose card failed in the newest run (RUNS[0] failed = 2).
 const FAILED_CARD_ROWS = [40, 85];
 
-// Every active donor's accrual this month adds up to exactly this.
-const MTD_TOTAL_CENTS = 100000;
+// Every active donor's accrual this month adds up to exactly this. It is also
+// what the sample sponsor has matched this month (walkthrough/orgData.js).
+export const MTD_TOTAL_CENTS = 100000;
 // What the 127 other active donors give in a typical month, between them.
 const OTHERS_MONTHLY_CENTS = 140000;
 
