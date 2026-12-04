@@ -898,7 +898,8 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
     const url = (raw ?? '').trim();
     if (!url) return;
     // WALKTHROUGH: outside images are never loaded, so say what the real app does.
-    if (WALKTHROUGH) { wtNotice('logo-url'); return; }
+    // The field is emptied so the notice shows once, not again on every later blur.
+    if (WALKTHROUGH) { setLogoUrlInput(''); wtNotice('logo-url'); return; }
     const img = new Image();
     img.onload = () => { setLogoPreview(url); setLogoUrlError(null); };
     img.onerror = () => { setLogoUrlError("We couldn't load that image  -  check the link or upload a file instead"); };
