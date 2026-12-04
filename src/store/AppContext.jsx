@@ -814,7 +814,11 @@ export function AppProvider({ children }) {
   }
 
   function boostDonation(amount) {
-    if (WALKTHROUGH) { setWtExtras(list => [{ amount }, ...list]); return; } // the gift shows as a pending extra and a row in Activity; nothing is stored
+    if (WALKTHROUGH) { // the gift shows as a pending extra and a row in Activity; nothing is stored
+      const cents = Math.round(amount * 100); // whole cents, as the real pledge path sends them
+      if (cents > 0) setWtExtras(list => [{ amount: cents / 100 }, ...list]);
+      return;
+    }
     setTotalDonated(prev => {
       const next = parseFloat((prev + amount).toFixed(2));
       saveKey('pc_total_donated', next);

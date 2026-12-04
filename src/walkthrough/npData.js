@@ -116,12 +116,17 @@ function buildDonors(now) {
       : status === 'paused' ? 0
       : BELOW_MIN_MONTHLY_CENTS[i - FIRST_BELOW_MIN];
     const mtd = status === 'active' ? mtdCents[i - 1] : Math.round(monthly / 2);
-    // Never more months than there are charge runs.
-    const monthsJoined = 1 + i % RUNS.length;
-    // Newest first, giving slowly growing; a month before the donor joined is
-    // empty, and the lifetime figure is the months shown plus the older ones.
-    const recentCents = [1.1, 1.0, 0.9].map((factor, k) => (k < monthsJoined ? Math.round(monthly * factor) : 0));
-    const lifetimeCents = recentCents.reduce((s, c) => s + c, 0) + monthly * Math.max(0, monthsJoined - recentCents.length);
+    // Three to six months: every row's three recent months are filled (no
+    // empty month, no $0.00 lifetime on the donor sheet), and never more
+    // months than there are charge runs.
+    const monthsJoined = 3 + i % 4;
+    // What the donor gave in a completed month. A paused donor paused this
+    // month, so their earlier months still show what they gave.
+    const giving = status === 'paused' ? 500 + (i * 53) % 900 : monthly;
+    // Newest first, giving slowly growing; the lifetime figure is the months
+    // shown plus the older ones.
+    const recentCents = [1.1, 1.0, 0.9].map(factor => Math.round(giving * factor));
+    const lifetimeCents = recentCents.reduce((s, c) => s + c, 0) + giving * (monthsJoined - recentCents.length);
     return {
       id: i + 1,
       email: maskedEmail(i),
