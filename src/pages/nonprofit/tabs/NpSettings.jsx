@@ -431,7 +431,7 @@ export default function NpSettings() {
               Your Landing Page
             </label>
             <p className="text-slate text-[13px] mb-2">
-              This appears on your public page at pocketcache.app/{npOrg.joinCode?.toLowerCase() ?? 'your-code'}  -  room for the full story, way beyond the app&apos;s short mission.
+              This appears on your public page at pocketcache.app/{((WALKTHROUGH && npOrg.wtJoinCode) || npOrg.joinCode)?.toLowerCase() ?? 'your-code'}  -  room for the full story, way beyond the app&apos;s short mission.
             </p>
             <textarea
               id="np-settings-story"

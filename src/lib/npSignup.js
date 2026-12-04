@@ -291,13 +291,19 @@ export function useNpGoLive() {
     // WALKTHROUGH: go-live adopts the seeded sample dashboard. No second org is
     // built or saved, no prompt is queued and no alert is sent.
     if (WALKTHROUGH) {
+      // The join code typed in the wizard is what "Your page is live" just
+      // showed (link, QR, widget), so the dashboard shows the same one.
+      // Display only (wtJoinCode): the org's own joinCode stays the sample
+      // code, because the dashboard looks the seeded nonprofit up by it.
+      const shownCode = config.joinCode || WT_JOIN_CODE;
       setNpOrg({
         ...DEFAULT_NP_ORG,
         color: config.color || DEFAULT_NP_ORG.color,
         mission: config.mission || DEFAULT_NP_ORG.mission,
         adminEmail: config.adminEmail || WT_ADMIN_EMAIL,
+        wtJoinCode: shownCode,
       });
-      setAdminRole({ orgId: 'bgca', joinCode: WT_JOIN_CODE });
+      setAdminRole({ orgId: 'bgca', joinCode: shownCode });
       setLastMode('admin');
       setPage('np-dashboard');
       return findOrgByCode(WT_JOIN_CODE);

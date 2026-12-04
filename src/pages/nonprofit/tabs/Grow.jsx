@@ -18,6 +18,7 @@ import { NpPage, NpBlock, useNpLayout } from '../NpLayout';
 import { useNpDemoData, serverOrgIdFor } from '../useNpAdminActions';
 import { PREVIEW_NOTE } from './Overview';
 import { copyText } from '../../../lib/clipboard';
+import { WALKTHROUGH } from '../../../walkthrough/index.js';
 
 function CopyButton({ text, label = 'Copy' }) {
   const [copied, setCopied] = useState(false);
@@ -138,7 +139,8 @@ export default function Grow() {
   const { web } = useNpLayout();
   const showDemo = useNpDemoData();
   const accent   = npOrg.color || '#0D9488';
-  const joinCode = npOrg.joinCode || 'BGCA';
+  // WALKTHROUGH: a join code typed in the sign-up wizard is the one shown here too (display only).
+  const joinCode = (WALKTHROUGH && npOrg.wtJoinCode) || npOrg.joinCode || 'BGCA';
   const shareUrl = `https://pocketcache.app/demo/?org=${encodeURIComponent(joinCode)}`;
   const orgDisplayName = npOrg.name || joinCode;
   const steps = buildSteps();
