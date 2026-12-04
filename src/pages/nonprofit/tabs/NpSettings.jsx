@@ -13,6 +13,7 @@ import { PREVIEW_NOTE } from './Overview';
 import { MONTHLY_FLOOR } from '../../../lib/billing';
 import { orgSignup } from '../../../lib/npApi';
 import { requestEmailChange, pollConfirmed, syncServerEmail, hasRealSession, isValidEmail, emailDomain } from '../../../lib/emailChange';
+import { WALKTHROUGH, wtNotice } from '../../../walkthrough/index.js';
 
 const PRESET_COLORS = [
   '#003865', '#0D9488', '#059669', '#2563EB', '#4F46E5',
@@ -76,7 +77,7 @@ function ChangeAdminEmailModal({ show, onClose, currentEmail, orgId, onChanged }
     if (addr.toLowerCase() === (currentEmail || '').toLowerCase()) { setError('That is already your sign-in email.'); return; }
     // CLIENT domain check. The server enforces the same rule against
     // orgs.admin_domain, so this is a fast courtesy fail, not the boundary.
-    if (emailDomain(addr) !== requiredDomain) { setError(`Your admin email must be on the @${requiredDomain} domain.`); return; }
+    if (emailDomain(addr) !== requiredDomain && !WALKTHROUGH) { setError(`Your admin email must be on the @${requiredDomain} domain.`); return; }
     setSending(true); setError(null);
     if (!(await hasRealSession())) { setSending(false); setStage('nosession'); return; }
     const res = await requestEmailChange(addr);
@@ -412,6 +413,8 @@ export default function NpSettings() {
               onBlur={e => {
                 const url = e.target.value.trim();
                 if (!url) return;
+                // WALKTHROUGH: outside images are never loaded, so say what the real app does.
+                if (WALKTHROUGH) { wtNotice('logo-url'); return; }
                 const img = new Image();
                 img.onload = () => { setLogoPreview(url); setLogoUrlError(null); };
                 img.onerror = () => { setLogoUrlError("We couldn't load that image  -  check the link or upload a file instead"); };
@@ -459,7 +462,7 @@ export default function NpSettings() {
               }
             </Button>
             {previewAdmin && <p className="text-slate text-[13px] mt-2">{PREVIEW_NOTE}</p>}
-            {showDemo && !previewAdmin && (
+            {showDemo && !previewAdmin && !WALKTHROUGH && (
               <p className="text-slate text-[13px] mt-2">Demo mode: changes save on this device only.</p>
             )}
           </div>

@@ -5,6 +5,7 @@ import Button from '../../components/ui/Button';
 import { useNpLayout } from './NpLayout';
 import { generateOneTimeCode } from '../../lib/npSignup';
 import { useSheetHistory } from '../../lib/stepHistory';
+import { WALKTHROUGH, WT_CODE } from '../../walkthrough/index.js';
 
 // ─── Admin change verification ───────────────────────────────────────────────
 // Any persistent change on the Grow / Settings admin pages must be confirmed
@@ -25,7 +26,7 @@ export function AdminVerifyModal({ show, adminEmail, warning, onConfirm, onCance
   useEffect(() => {
     if (!show) return;
     const id = setTimeout(() => {
-      const c = generateOneTimeCode();
+      const c = WALKTHROUGH ? WT_CODE : generateOneTimeCode();
       setCode(c);
       setCodeInput(c); // DEMO: auto-filled; live version emails it
       setError(null);
@@ -37,7 +38,7 @@ export function AdminVerifyModal({ show, adminEmail, warning, onConfirm, onCance
 
   function confirm(e) {
     e?.preventDefault?.();
-    if (codeInput.trim() !== code) { setError("That code doesn't match  -  check the email and try again."); return; }
+    if (codeInput.trim() !== code && !WALKTHROUGH) { setError("That code doesn't match  -  check the email and try again."); return; }
     onConfirm();
   }
 

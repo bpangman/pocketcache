@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle } from 'lucide-react';
 import Sheet from '../Sheet';
 import Button from '../ui/Button';
 import { getCustomOrg } from '../../store/orgStore';
+import { WALKTHROUGH } from '../../walkthrough/index.js';
 
 /**
  * Hand a nonprofit page to a colleague.
@@ -56,7 +57,7 @@ export default function TransferNonprofitSheet({ show, onClose, adminRole, brand
       return;
     }
     const domain = value.split('@')[1].toLowerCase();
-    if (FREE_MAIL.includes(domain)) {
+    if (FREE_MAIL.includes(domain) && !WALKTHROUGH) {
       setError('Use a work email on your organization\'s own domain, not a personal address.');
       return;
     }

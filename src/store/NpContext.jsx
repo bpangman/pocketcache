@@ -3,6 +3,7 @@ import { createContext, useContext, useState, useMemo } from 'react';
 import { saveCustomOrg, getCustomOrg, saveBgcaOverrides, getBgcaOverrides, computeBrandFromColor, cacheServerOrgLocally } from './orgStore';
 import { loadKey, saveKey, removeKeys } from './identityStore';
 import { useApp } from './AppContext';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 // localStorage keys — all prefixed pc_np_ so they don't collide with donor keys
 const NP_KEYS = {
@@ -64,7 +65,7 @@ export function NpProvider({ children }) {
             : existing.brand,
         });
       }
-    } else if (!id || id === 'bgca') {
+    } else if ((!id || id === 'bgca') && !WALKTHROUGH) { // walkthrough: admin edits stay on the admin side
       // BGCA demo session — save overrides
       saveBgcaOverrides({
         name: org.name,

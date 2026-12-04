@@ -19,6 +19,7 @@
 import { useCallback, useState } from 'react';
 import { getSupabase } from './supa';
 import { emailDomain } from './emailChange';
+import { WALKTHROUGH, wtWait, WT_MS } from '../walkthrough/index.js';
 
 // One emailDomain for the whole lib - emailChange.js owns it; re-exported here
 // so existing importers keep working.
@@ -96,6 +97,8 @@ export function useAdminAuth() {
   // which would still hold the PREVIOUS render's value at the point a caller
   // awaits this (React state updates aren't visible until the next render).
   const sendCode = useCallback(async (email) => {
+    // WALKTHROUGH: any address is accepted and nothing is emailed.
+    if (WALKTHROUGH) { setSendError(null); setSendingCode(true); await wtWait(WT_MS.sendCode); setSendingCode(false); return { ok: true }; }
     const rejection = freeMailRejection(email);
     if (rejection) {
       setSendError(rejection);
@@ -118,6 +121,8 @@ export function useAdminAuth() {
   }, []);
 
   const verifyCode = useCallback(async (email, code) => {
+    // WALKTHROUGH: any 6 digits pass, and no session is created.
+    if (WALKTHROUGH) { setVerifyError(null); setVerifying(true); await wtWait(WT_MS.verifyCode); setVerifying(false); return { ok: true, email: email.trim().toLowerCase() }; }
     const supabase = getSupabase();
     setVerifyError(null);
     setVerifying(true);

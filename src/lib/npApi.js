@@ -6,6 +6,7 @@
 // src/lib/stripeSetup.js: the caller's real Supabase session token when
 // there is one, the anon key otherwise.
 import { getSupabase, SUPABASE_URL, SUPABASE_ANON_KEY, FUNCTIONS_BASE } from './supa';
+import { WALKTHROUGH, wtWait, WT_MS, WT_JOIN_CODE } from '../walkthrough/index.js';
 
 const REST_BASE = `${SUPABASE_URL}/rest/v1`;
 
@@ -29,7 +30,35 @@ async function authHeaders() {
   };
 }
 
+// WALKTHROUGH only: the org-* edge functions, answered on the page. The two
+// calls the nonprofit wizard needs succeed; every other name fails closed
+// with the shape a network failure has in callFn below.
+async function wtCallFn(name, body) {
+  if (name === 'org-signup') {
+    await wtWait(WT_MS.orgCreate);
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        // No `status` field on the org, so "pending review" can never show.
+        org: {
+          id: 'wt-org',
+          name: body?.name ?? 'Boys & Girls Clubs of America',
+          join_code: body?.joinCode ?? WT_JOIN_CODE,
+          mission: body?.mission,
+          brand_color: body?.color,
+          stripe_connected: true,
+          apple_approval: body?.appleApproval,
+        },
+      },
+    };
+  }
+  if (name === 'org-connect-status') return { ok: true, status: 200, data: { connected: true } };
+  return { ok: false, status: 0, data: null };
+}
+
 async function callFn(name, body) {
+  if (WALKTHROUGH) return wtCallFn(name, body);
   const headers = await authHeaders();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -82,6 +111,8 @@ export function orgConnectStatus(orgId) {
  *  the admin-email enumeration hole. With no session the function answers
  *  401 { known: false }; both callers always have one. */
 export async function orgAdminLookup(email) {
+  // WALKTHROUGH: every admin sign-in resolves to the sample nonprofit.
+  if (WALKTHROUGH) { await wtWait(WT_MS.adminLookup); return { ok: true, status: 200, data: { known: true, org: { id: 'bgca', name: 'Boys & Girls Clubs of America', join_code: WT_JOIN_CODE } } }; }
   const token = await sessionToken();
   const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -99,6 +130,7 @@ export async function orgAdminLookup(email) {
  *  a full page navigation and loses all in-memory wizard state. Returns null
  *  on any failure so callers can fall back gracefully. */
 export async function fetchOrgPublicById(id) {
+  if (WALKTHROUGH) return null; // no server rows in the walkthrough
   if (!id) return null;
   try {
     const res = await fetch(`${REST_BASE}/orgs_public?id=eq.${encodeURIComponent(id)}&select=*&limit=1`, {
@@ -121,6 +153,7 @@ export async function fetchOrgPublicById(id) {
  *  that specifically need to resolve a REAL server org (the admin sign-in
  *  screens, the Stripe-return resume) use this instead. */
 export async function fetchOrgPublicByCode(code) {
+  if (WALKTHROUGH) return null; // no server rows in the walkthrough
   if (!code) return null;
   try {
     const res = await fetch(`${REST_BASE}/orgs_public?join_code=eq.${encodeURIComponent(code.toUpperCase())}&select=*&limit=1`, {

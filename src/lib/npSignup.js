@@ -34,8 +34,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store/AppContext';
-import { useNp } from '../store/NpContext';
-import { buildOrgFromSignup, saveCustomOrg, generateJoinCode, isJoinCodeAvailable } from '../store/orgStore';
+import { useNp, DEFAULT_NP_ORG } from '../store/NpContext';
+import { buildOrgFromSignup, saveCustomOrg, generateJoinCode, isJoinCodeAvailable, findOrgByCode } from '../store/orgStore';
 import { isNative, queueAppDownloadPrompt } from '../components/AppDownloadQRModal';
 import { queueWebPortalPrompt } from '../components/WebPortalLinkModal';
 import { NONPROFITS } from '../data/nonprofits';
@@ -44,6 +44,7 @@ import { useAdminAuth } from './adminAuth';
 import { orgSignup, orgConnectStripe, orgConnectStatus, fetchOrgPublicById, currentSessionEmail } from './npApi';
 import { useStepHistory } from './stepHistory';
 import { MONTHLY_FLOOR } from './billing';
+import { WALKTHROUGH, wtWait, wtNotice, WT_MS, WT_EIN, WT_ADMIN_EMAIL, WT_CODE, WT_JOIN_CODE } from '../walkthrough/index.js';
 
 // ─── Apple app-listing (iPhone app only - never the web) ──────────────────────
 //
@@ -96,6 +97,8 @@ export function formatEIN(raw) {
 
 /** REAL network call: ProPublica's public IRS exempt-organization mirror. */
 export async function lookupEIN(digits9) {
+  // WALKTHROUGH: no lookup leaves the page; any 9 digits find the sample nonprofit.
+  if (WALKTHROUGH) { await wtWait(WT_MS.ein); return { name: 'Boys & Girls Clubs of America', city: 'Atlanta', state: 'GA', is501c3: true }; }
   const res = await fetch(
     `https://projects.propublica.org/nonprofits/api/v2/organizations/${digits9}.json`
   );
@@ -285,6 +288,20 @@ export function useNpGoLive() {
   const { setNpOrg } = useNp();
 
   return useCallback(async function goLive(config) {
+    // WALKTHROUGH: go-live adopts the seeded sample dashboard. No second org is
+    // built or saved, no prompt is queued and no alert is sent.
+    if (WALKTHROUGH) {
+      setNpOrg({
+        ...DEFAULT_NP_ORG,
+        color: config.color || DEFAULT_NP_ORG.color,
+        mission: config.mission || DEFAULT_NP_ORG.mission,
+        adminEmail: config.adminEmail || WT_ADMIN_EMAIL,
+      });
+      setAdminRole({ orgId: 'bgca', joinCode: WT_JOIN_CODE });
+      setLastMode('admin');
+      setPage('np-dashboard');
+      return findOrgByCode(WT_JOIN_CODE);
+    }
     // Server org is the source of truth for id + join_code, once it exists.
     // It was already CREATED at the end of email verification (ensureServerOrg
     // in useNpSignup); this call is the UPDATE half of org-signup's upsert,
@@ -475,7 +492,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   const [step, setStep] = useState(() => (resume ? 'stripe' : (draft?.step ?? 'ein')));
 
   // EIN / org identity
-  const [ein, setEinRaw] = useState(() => draft?.ein ?? '');
+  const [ein, setEinRaw] = useState(() => draft?.ein ?? (WALKTHROUGH ? WT_EIN : ''));
   const [einError, setEinError] = useState(null);
   const [verifying, setVerifying] = useState(false);
   const [einDemoMode, setEinDemoMode] = useState(() => draft?.einDemoMode ?? false);
@@ -490,14 +507,14 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   // Work-email verification: REAL Supabase OTP (see src/lib/adminAuth.js).
   const adminAuth = useAdminAuth();
   const [adminEmail, setAdminEmail] = useState(() => draft?.adminEmail ?? '');
-  const [workEmail, setWorkEmailRaw] = useState(() => draft?.workEmail ?? '');
+  const [workEmail, setWorkEmailRaw] = useState(() => draft?.workEmail ?? (WALKTHROUGH ? WT_ADMIN_EMAIL : ''));
   const [emailError, setEmailError] = useState(null);
   // codeSent restores (it only picks which half of the verify-email step
   // shows); the code itself does not - a 6-digit OTP is single-use and
   // short-lived, so a restored draft always lands back on a clean "enter the
   // code we just sent" form rather than a stale, likely-expired one.
   const [codeSent, setCodeSent] = useState(() => draft?.codeSent ?? false);
-  const [codeInput, setCodeInputRaw] = useState('');
+  const [codeInput, setCodeInputRaw] = useState(WALKTHROUGH ? WT_CODE : '');
   const [codeError, setCodeError] = useState(null);
 
   // Server org (table `orgs`, via the org-* edge functions). Created the
@@ -542,7 +559,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   // (it becomes their link, QR, and widget identity). Editable later in Grow.
   const [joinCodeCustom, setJoinCodeCustom] = useState(() => draft?.joinCodeCustom ?? '');
   const [joinCodeError, setJoinCodeError] = useState(null);
-  const joinCode = joinCodeCustom || generateJoinCode(orgName);
+  const joinCode = joinCodeCustom || (WALKTHROUGH ? WT_JOIN_CODE : generateJoinCode(orgName));
   // Set when org-signup reports the requested code was already taken and
   // assigned a different one (its response's joinCodeTaken flag). The local
   // availability check only knows this device's orgs, so this is the one
@@ -565,7 +582,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   //      domain (requiredDomain below; sendCode refuses other domains before
   //      an OTP is even sent, and the server enforces it again).
   const seededOrg = seededOrgFor({ einDigits: ein.replace(/\D/g, ''), orgName });
-  const requiredDomain = seededOrg?.officialDomain ?? null;
+  const requiredDomain = WALKTHROUGH ? null : (seededOrg?.officialDomain ?? null);
 
   // Persist a draft of wizard progress to sessionStorage on every meaningful
   // change, so the mobile/desktop breakpoint remount (see the NP_DRAFT_KEY
@@ -685,7 +702,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   function validateJoinCode(v) {
     if (!v) return 'Pick a join code  -  donors type this to find you.';
     if (v.length < 2) return 'At least 2 characters.';
-    if (!isJoinCodeAvailable(v)) return 'That code is taken  -  try another.';
+    if (!WALKTHROUGH && !isJoinCodeAvailable(v)) return 'That code is taken  -  try another.';
     return null;
   }
 
@@ -762,7 +779,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
     const result = await adminAuth.sendCode(email);
     if (!result.ok) { setEmailError(result.error); return false; }
     setEmailError(null);
-    setCodeInputRaw('');
+    setCodeInputRaw(WALKTHROUGH ? WT_CODE : '');
     setCodeError(null);
     setCodeSent(true);
     return true;
@@ -770,7 +787,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
 
   function changeEmail() {
     setCodeSent(false);
-    setCodeInputRaw('');
+    setCodeInputRaw(WALKTHROUGH ? WT_CODE : '');
     setCodeError(null);
   }
 
@@ -827,6 +844,13 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
    *  into practice mode on its own: stripeError is set so the surface can say
    *  why, and the explicit "practice mode" link is the admin's choice. */
   async function connectStripe() {
+    // WALKTHROUGH: no redirect to Stripe; the step completes in place.
+    if (WALKTHROUGH) {
+      setStripeError(null);
+      setStripeConnecting(true);
+      setTimeout(() => { setStripeConnecting(false); setStripeConnected(true); }, WT_MS.stripeConnect);
+      return;
+    }
     setStripeError(null);
     if (!orgId) {
       // Only reachable from a resume whose org lookup failed, or a stale
@@ -873,6 +897,8 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   function applyLogoUrl(raw) {
     const url = (raw ?? '').trim();
     if (!url) return;
+    // WALKTHROUGH: outside images are never loaded, so say what the real app does.
+    if (WALKTHROUGH) { wtNotice('logo-url'); return; }
     const img = new Image();
     img.onload = () => { setLogoPreview(url); setLogoUrlError(null); };
     img.onerror = () => { setLogoUrlError("We couldn't load that image  -  check the link or upload a file instead"); };
@@ -910,6 +936,7 @@ export function useNpSignup({ onExit, defaultLogo = null } = {}) {
   }
 
   function openBenevityPortal() {
+    if (WALKTHROUGH) { wtNotice('benevity'); return; }
     window.open(BENEVITY_PORTAL_URL, '_blank', 'noopener');
   }
 

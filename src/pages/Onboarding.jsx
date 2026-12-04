@@ -11,7 +11,7 @@ import bgcaLogoUrl from '../assets/bgca-logo.png';
 import CoinMark from '../components/CoinMark';
 import PocketCacheLogo from '../components/PocketCacheLogo';
 import { useApp } from '../store/AppContext';
-import { useNp } from '../store/NpContext';
+import { useNp, DEFAULT_NP_ORG } from '../store/NpContext';
 import { findOrgByCode, resolveOrgByCode, getAppleApproval, isOrgPending, ORG_PENDING_MESSAGE } from '../store/orgStore';
 import {
   useNpSignup, useNpGoLive,
@@ -46,7 +46,7 @@ import { pcBeacon } from '../lib/beacon.js';
 import { copyText } from '../lib/clipboard';
 import { useStepHistory } from '../lib/stepHistory';
 import { loadDonorDraft, saveDonorDraft, clearDonorDraft, saveDonorProgress, loadDonorProgress, WEB_STEP_TO_APP_STEP } from '../lib/donorDraft';
-import { WALKTHROUGH, WT_DONOR, WT_JOIN_CODE } from '../walkthrough/index.js';
+import { WALKTHROUGH, WT_DONOR, WT_JOIN_CODE, WT_ADMIN_EMAIL, WT_CODE } from '../walkthrough/index.js';
 
 // ─── Shared class strings (DESIGN.md type scale) ─────────────────────────────
 // 11px caps label and 13px helper copy, in --slate so both clear AA on white
@@ -1183,10 +1183,10 @@ function SignUpScreen({ onNext, onBack, nonprofit, hasAccount, accountStatus, on
 
 function AdminSignInScreen({ onBack, onComplete }) {
   const auth = useAdminAuth();
-  const [email, setEmail] = useState(getRememberedAdminEmail);
+  const [email, setEmail] = useState(WALKTHROUGH ? WT_ADMIN_EMAIL : getRememberedAdminEmail);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
-  const [codeInput, setCodeInput] = useState('');
+  const [codeInput, setCodeInput] = useState(WALKTHROUGH ? WT_CODE : '');
   const [codeError, setCodeError] = useState(null);
   const [resolving, setResolving] = useState(false);
   // "Code sent" feedback for the Resend code button below - auto-clears.
@@ -1201,7 +1201,7 @@ function AdminSignInScreen({ onBack, onComplete }) {
     const result = await auth.sendCode(email);
     if (!result.ok) { setError(result.error); return; }
     setError(null);
-    setCodeInput('');
+    setCodeInput(WALKTHROUGH ? WT_CODE : '');
     setCodeError(null);
     setSent(true);
     if (wasAlreadySent) {
@@ -1291,6 +1291,7 @@ function AdminSignInScreen({ onBack, onComplete }) {
               className={`${INPUT} font-mono text-center text-xl tracking-[0.5em]`}
               style={{ borderColor: codeError ? 'var(--danger)' : 'var(--line)' }}
             />
+            {WALKTHROUGH && <p className={`${HELP} text-center`}>Demo: the code is filled in. Any 6 digits work.</p>}
             {codeError && <p role="alert" className="text-[13px] px-1" style={{ color: 'var(--danger)' }}>{codeError}</p>}
             <Button type="submit" disabled={codeInput.length !== 6} loading={auth.verifying || resolving}>
               {auth.verifying || resolving ? 'Signing in…' : 'Sign in →'}
@@ -1300,7 +1301,7 @@ function AdminSignInScreen({ onBack, onComplete }) {
                 className={`${TEXT_BTN} disabled:opacity-50`}>
                 {auth.sendingCode ? 'Sending…' : justResent ? 'Code sent' : 'Resend code'}
               </button>
-              <button type="button" onClick={() => { setSent(false); setCodeInput(''); setCodeError(null); }} className={TEXT_BTN}>Change email</button>
+              <button type="button" onClick={() => { setSent(false); setCodeInput(WALKTHROUGH ? WT_CODE : ''); setCodeError(null); }} className={TEXT_BTN}>Change email</button>
             </div>
             {error && <p role="alert" className="text-[13px] px-1 text-center" style={{ color: 'var(--danger)' }}>{error}</p>}
           </form>
@@ -2519,7 +2520,7 @@ function NonprofitSignupFlow({ onBack, showDemo }) {
                   {sendingCode ? 'Sending…' : 'Email me a verification code →'}
                 </Button>
                 <p className={`${HELP} px-1 leading-relaxed`}>
-                  Personal addresses (Gmail, Yahoo, iCloud…) can&apos;t manage a nonprofit.
+                  {!WALKTHROUGH && <>Personal addresses (Gmail, Yahoo, iCloud…) can&apos;t manage a nonprofit.{' '}</>}
                   No password is ever created  -  admin sign-in works by emailed code, so there&apos;s
                   nothing for anyone to steal.
                 </p>
@@ -2559,6 +2560,7 @@ function NonprofitSignupFlow({ onBack, showDemo }) {
                   className={`${INPUT} font-mono text-center text-xl tracking-[0.5em]`}
                   style={{ borderColor: codeError ? 'var(--danger)' : 'var(--line)' }}
                 />
+                {WALKTHROUGH && <p className={`${HELP} text-center`}>Demo: the code is filled in. Any 6 digits work.</p>}
                 {codeError && <p role="alert" className="text-[13px] px-1" style={{ color: 'var(--danger)' }}>{codeError}</p>}
                 <Button type="submit" disabled={codeInput.length !== 6} loading={verifyingCode}>
                   {verifyingCode ? 'Verifying…' : 'Verify & continue →'}
@@ -3030,7 +3032,7 @@ export default function Onboarding() {
   // expose its setter, so the key is written directly and the prompt appears on
   // the next load (foundation request: export setPendingOrgCode).
   const parkPendingOrg = app.setPendingOrgCode ?? (code => saveKey('pc_pending_org', code));
-  const { adoptOrgById, adoptServerOrg } = useNp();
+  const { adoptOrgById, adoptServerOrg, setNpOrg } = useNp();
   const [slide, setSlide] = useState(0);
   // Same-tab progress past the account step (see donorDraft.js
   // saveDonorProgress): the linked card's display fields and the verified
@@ -3227,6 +3229,15 @@ export default function Onboarding() {
   // the npOrg-shaped record, whose `_orgId`/`shortName` are what setAdminRole
   // expects (the same local id/joinCode scheme adoptOrgById uses elsewhere).
   function completeAdminSignIn(email, orgPublic) {
+    // WALKTHROUGH: every admin sign-in opens the seeded sample dashboard under
+    // the address that was typed. No server org is mirrored onto this page.
+    if (WALKTHROUGH) {
+      setNpOrg({ ...DEFAULT_NP_ORG, adminEmail: email });
+      setAdminRole({ orgId: 'bgca', joinCode: WT_JOIN_CODE });
+      setLastMode('admin');
+      setPage('np-dashboard');
+      return true;
+    }
     const adopted = adoptServerOrg(orgPublic, email);
     setAdminRole({ orgId: adopted._orgId, joinCode: adopted.shortName });
     setLastMode('admin');
