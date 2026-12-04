@@ -14,6 +14,8 @@
 // rotation is one edit. (landing/index.html keeps its own copy - it is a
 // static page with no bundler.)
 import { createClient } from '@supabase/supabase-js';
+import { WALKTHROUGH } from '../walkthrough/index.js';
+import { wtSupabase } from '../walkthrough/supaStandIn.js';
 
 export const SUPABASE_URL = 'https://yeptifozaytoglfwxksz.supabase.co';
 export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InllcHRpZm96YXl0b2dsZnd4a3N6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4MDI4ODYsImV4cCI6MjEwMTM3ODg4Nn0.ZnQZXdXIVO6s0yuIN74ihkgPsDVqoxkTk0LIykBZo9U';
@@ -25,6 +27,7 @@ export const FUNCTIONS_BASE = `${SUPABASE_URL}/functions/v1`;
 let client = null;
 
 export function getSupabase() {
+  if (WALKTHROUGH) return wtSupabase; // never has a session; the real client is never built
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }

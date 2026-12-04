@@ -18,6 +18,7 @@
 // something that already does not work.
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supa';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 const NTFY_URL = 'https://ntfy.sh/pocketcache-wl-x7k2m9q4';
 
@@ -70,6 +71,7 @@ function formatDetail(detail) {
  * @param {object} [detail] flat key/value pairs for the notification body
  */
 export function pcBeacon(event, detail) {
+  if (WALKTHROUGH) return; // the walkthrough alerts nobody
   try {
     if (!isProdBrowser()) return;
     const body = formatDetail(detail) || event;

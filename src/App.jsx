@@ -21,6 +21,7 @@ import { AppDownloadPrompt } from './components/AppDownloadQRModal';
 import { Z, scrim, centered, subscribeSheetOpen, isAnySheetOpen } from './lib/overlay';
 import { safeBottom } from './lib/safeArea';
 import { LaunchSplash } from './components/SplashAnimation';
+import { WALKTHROUGH } from './walkthrough/index.js';
 
 // ─── Route-level code splitting ───────────────────────────────────────────────
 //
@@ -882,6 +883,7 @@ function ThemedApp() {
   // used to draw the marketing phone mockup (bezel, fake 9:41 status bar,
   // "Interactive prototype" caption) inside the real phone.
   const [appEntry] = useState(() => {
+    if (WALKTHROUGH) return false; // never the web portal pages, whatever the address or storage says
     const params = new URLSearchParams(window.location.search);
     return Boolean(
       params.get('org') ||
@@ -900,6 +902,8 @@ function ThemedApp() {
   });
   // Live only for the demo shell; a real session picks its tree once.
   const isMobile = useIsMobile(!appEntry);
+  // WALKTHROUGH only: phone frame or full-bleed, decided once per load, so a resize never remounts the app.
+  const [wtFullBleed] = useState(() => WALKTHROUGH && (isMobileUserAgent() || computeIsMobile()));
 
   // Widget / campaign attribution, read before the pretty-URL rewrite runs.
   useEffect(() => { captureJoinSource(); }, []);
@@ -914,6 +918,7 @@ function ThemedApp() {
   // and drops the admin who just finished signing their nonprofit up back at
   // wizard step one instead of their new dashboard.
   useEffect(() => {
+    if (WALKTHROUGH) return; // every entry opens on the fork
     if (new URLSearchParams(window.location.search).get('npsignup') !== '1') return;
     if (page === 'np-dashboard') return;
     goToOnboardingStep('nonprofit-signup');
@@ -927,6 +932,7 @@ function ThemedApp() {
   // that already holds an admin role goes straight to the admin dashboard,
   // anyone else gets the admin sign-in step. Desktop is WebExperience's job.
   useEffect(() => {
+    if (WALKTHROUGH) return; // every entry opens on the fork
     if (!appEntry || !isMobile) return;
     if (new URLSearchParams(window.location.search).get('npsignin') !== '1') return;
     if (page === 'np-dashboard') return;
@@ -963,6 +969,7 @@ function ThemedApp() {
   // exactly the "signed-in user never sees onboarding again" guarantee this
   // effect exists to provide.
   useEffect(() => {
+    if (WALKTHROUGH) return; // every entry opens on the fork
     const params = new URLSearchParams(window.location.search);
     const hasEntryParam = params.get('org') || params.get('npsignin') === '1' || params.get('npsignup') === '1' || params.get('app') === '1';
     if (hasEntryParam) return;
@@ -1016,6 +1023,7 @@ function ThemedApp() {
   // one goes through resolveOrgByCode, which dedupes in-flight lookups with
   // the gate's own call for the same code.
   useEffect(() => {
+    if (WALKTHROUGH) return undefined; // the address stays plain /demo/
     const params = new URLSearchParams(window.location.search);
     const code = params.get('org');
     if (!code || params.get('npstripe')) return;
@@ -1039,6 +1047,21 @@ function ThemedApp() {
     else resolveOrgByCode(code).then(settle);
     return () => { cancelled = true; if (cleanupTimer) clearTimeout(cleanupTimer); };
   }, []);
+
+  if (WALKTHROUGH) {
+    // One surface on every entry, the phone-shaped app: in the phone mockup on
+    // desktop-size windows, full-bleed on phone-size ones. The desktop web
+    // pages below are never shown here.
+    return (
+      <ThemeProvider>
+        <DemoShellContext.Provider value={true}>
+          {wtFullBleed
+            ? <ScaleFit><AppContent /></ScaleFit>
+            : <PhoneFrame><AppContent /></PhoneFrame>}
+        </DemoShellContext.Provider>
+      </ThemeProvider>
+    );
+  }
 
   return (
     <ThemeProvider>
@@ -1307,14 +1330,14 @@ function Root({ children }) {
 
 export default function App() {
   const orgPageCode = new URLSearchParams(window.location.search).get('orgpage');
-  if (orgPageCode) {
+  if (orgPageCode && !WALKTHROUGH) {
     return <Root><LazySurface surface="web"><OrgLandingPage code={orgPageCode} /></LazySurface></Root>;
   }
   // Platform-owner-only console - ?padmin=1, never linked from anywhere in the
   // UI. Same pattern as ?orgpage= above: rendered outside AppProvider/NpProvider
   // since it does its own gate and reads localStorage directly.
   const isPlatformAdmin = new URLSearchParams(window.location.search).get('padmin') === '1';
-  if (isPlatformAdmin) {
+  if (isPlatformAdmin && !WALKTHROUGH) {
     return <Root><LazySurface surface="web"><PlatformAdmin /></LazySurface></Root>;
   }
   return (

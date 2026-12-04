@@ -10,6 +10,7 @@ import { PREVIEW_NOTE, ROLL_FORWARD_NOTE, adjustBounds, appFeePendingLine } from
 import { Z, scrim, centered } from '../lib/overlay';
 import { loadKey, saveKey } from '../store/identityStore';
 import Button from './ui/Button';
+import { WALKTHROUGH } from '../walkthrough/index.js';
 
 // ─── Charge review alert (the 1st-10th window) ───────────────────────────────
 // The cycle locks on the 1st; the charge runs on the 11th (10 full days'
@@ -51,7 +52,7 @@ function migrateReviewAck() {
   }
   saveKey(ACK_KEY, raw);
 }
-migrateReviewAck();
+if (!WALKTHROUGH) migrateReviewAck();
 
 /** One itemised row: label left, figure right. */
 function Row({ label, value, muted, strong, children }) {

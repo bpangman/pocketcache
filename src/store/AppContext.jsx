@@ -9,6 +9,7 @@ import { DEMO_DATASET } from '../lib/donorContent';
 import { buildIdentity, greetingNameFor } from '../lib/donorAuth';
 import { fmtFreshness } from '../lib/format';
 import { getSupabase } from '../lib/supa';
+import { WALKTHROUGH, wtRestart } from '../walkthrough/index.js';
 
 // Donor-scoped keys — cleared on donor-account deletion; identity/admin keys survive.
 // 'pc_skip_next' is the retired forever-boolean: kept in the list so the wipe
@@ -73,7 +74,7 @@ function wipeAllPcKeys() {
 }
 
 // Check for ?reset=1 or ?fresh=1 on load — clear state so demo starts at the gate
-if (typeof window !== 'undefined') {
+if (!WALKTHROUGH && typeof window !== 'undefined') {
   migrate();
   const params = new URLSearchParams(window.location.search);
   if (params.get('reset') === '1' || params.get('fresh') === '1') {
@@ -287,13 +288,15 @@ export function AppProvider({ children }) {
   //   account is always on the demo dataset (that is the prototype experience),
   //   so demoActive = demoMode || !hasAccount. Screens label demo figures with
   //   a small "Demo" pill whenever demoMode is on.
-  const [demoMode, setDemoModeState] = useState(() => {
+  const [demoModeStored, setDemoModeState] = useState(() => {
     // Migrate the retired progressive level: any level > 0 was demo on.
     const lvl = loadKey('pc_demo_level', null);
     if (lvl !== null) return lvl > 0;
     return !!loadKey('pc_demo_mode', false);
   });
+  const demoMode = WALKTHROUGH || demoModeStored; // the walkthrough is sample data from first screen to last
   function setDemoMode(v) {
+    if (WALKTHROUGH) return;
     const on = !!v;
     saveKey('pc_demo_mode', on);
     // Retire the progressive-level key for good so the migration above can
@@ -999,6 +1002,7 @@ export function AppProvider({ children }) {
   // leaves everything in place and returns { ok: false, reason } so the UI can
   // say so. No account, or demo mode: today's local behaviour, { local: true }.
   async function deleteAccount() {
+    if (WALKTHROUGH) { wtRestart(); return { ok: true, local: true }; } // lands on the fork, everything reset
     const real = isRealAccount;
     if (real) {
       const res = await closeDonorAccount({ action: 'delete', final: 'waive' });
@@ -1040,6 +1044,7 @@ export function AppProvider({ children }) {
   // once donor-close confirmed it, so the "nothing further is charged" copy
   // is true when it shows.
   async function cancelAccount({ final = 'waive' } = {}) {
+    if (WALKTHROUGH) { wtRestart(); return { ok: true, local: true }; } // lands on the fork, everything reset
     const real = isRealAccount;
     if (real) {
       const res = await closeDonorAccount({ action: 'cancel', final });
@@ -1088,6 +1093,7 @@ export function AppProvider({ children }) {
 
   // signOut: signs out the PERSON — both modes — back to the gate.
   function signOut() {
+    if (WALKTHROUGH) { wtRestart(); return; } // lands on the fork, everything reset
     // Block the sign-in adoption effect for the rest of this page's life:
     // auth.signOut() below is async, and without this flag the effect could
     // find the not-yet-destroyed session and put the account straight back.
