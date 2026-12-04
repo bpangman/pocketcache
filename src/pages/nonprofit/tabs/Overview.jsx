@@ -28,6 +28,15 @@ import { NONPROFITS } from '../../../data/nonprofits';
 // match. Everywhere else this is null and nothing from walkthrough/ is called.
 const WT_MATCH_CARD = WALKTHROUGH ? walkthroughMatchCard(NONPROFITS[0].corporateMatch) : null;
 
+// WALKTHROUGH (the web demo): the sample program's headline figures ("$1,000.00"
+// this month, "$1,254.00" last month) are wider than the phone cards at the
+// regular sizes, so the first ran off the card edge and the second was cut to
+// "$1,25...". The phone layout is always 390 wide (ScaleFit REF_W), where the
+// sizes below fit with room to spare. Everywhere else these are null and the
+// figures keep the sizes they have today.
+const WT_HERO_FIGURE = WALKTHROUGH ? { fontSize: 32, lineHeight: 1 } : null;
+const wtStatValue = (value) => (WALKTHROUGH && String(value).length >= 9 ? { fontSize: 15, lineHeight: '20px' } : null);
+
 // Six empty months so the chart keeps its axis (and its height) while a real
 // org has no donors yet - a blank card would read as a loading failure.
 const EMPTY_CHART = GROWTH_CHART.map(d => ({ month: d.month, donors: 0 }));
@@ -177,7 +186,7 @@ function StatCard({ iconComponent, label, value, sub, accent, money = false }) {
       <div className="w-9 h-9 rounded-input flex items-center justify-center mb-3" style={{ background: `${accent}14` }}>
         <TheIcon size={18} style={{ color: accent }} />
       </div>
-      <div className="text-xl font-bold text-ink leading-none truncate" style={{ fontVariantNumeric: 'tabular-nums', color: money ? 'var(--green)' : undefined }}>{value}</div>
+      <div className="text-xl font-bold text-ink leading-none truncate" style={{ fontVariantNumeric: 'tabular-nums', color: money ? 'var(--green)' : undefined, ...wtStatValue(value) }}>{value}</div>
       <div className="text-xs text-slate mt-1 font-medium">{label}</div>
       {sub && <div className="text-xs mt-1 font-semibold text-slate">{sub}</div>}
     </div>
@@ -245,11 +254,11 @@ export default function Overview() {
             <div className="flex items-start gap-6">
               <div>
                 <p className="text-white/70 text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.06em' }}>Active Donors</p>
-                <p className="text-5xl font-bold text-white mt-1" style={{ fontVariantNumeric: 'tabular-nums' }}>{activeCount}</p>
+                <p className="text-5xl font-bold text-white mt-1" style={{ fontVariantNumeric: 'tabular-nums', ...WT_HERO_FIGURE }}>{activeCount}</p>
               </div>
               <div className="border-l border-white/25 pl-6">
                 <p className="text-white/70 text-[11px] font-semibold uppercase" style={{ letterSpacing: '0.06em' }}>This Month</p>
-                <p className="text-5xl font-bold mt-1 text-white" style={{ fontVariantNumeric: 'tabular-nums' }}>${fmtMoney(mtdTotal)}</p>
+                <p className="text-5xl font-bold mt-1 text-white" style={{ fontVariantNumeric: 'tabular-nums', ...WT_HERO_FIGURE }}>${fmtMoney(mtdTotal)}</p>
                 <p className="text-white/70 text-xs mt-1">{showDemo ? 'accruing' : 'nothing accrued yet'}</p>
               </div>
             </div>
