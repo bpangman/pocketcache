@@ -8,7 +8,8 @@
  * runs before anything paints. Until this browser has been unlocked it hides the
  * whole page and shows a blank PocketCache screen with one password box.
  *
- * Which door a page gets depends on its address alone (pickDoor below):
+ * Which door a page gets depends on its address (pickDoor below), plus a
+ * data-door="demo" mark that only the demo app's own page carries:
  *   - The demo app (/demo/ and /demo/index.html, with any query or fragment)
  *     has its own password, accepted in any capitalisation.
  *   - Every other page keeps the site password, typed exactly as given. That
@@ -53,7 +54,7 @@
   // The door comes from the path alone, never the query or the fragment. Only
   // these three exact paths are the demo app (the bare /demo is what some hosts
   // serve before they redirect). Anything else gets the site door, including
-  // every other file under /demo/ and any unusual spelling of the address.
+  // every other file under /demo/ (but see data-door just below).
   function pickDoor(pathname) {
     if (pathname === '/demo' || pathname === '/demo/' || pathname === '/demo/index.html') return DEMO_DOOR;
     return SITE_DOOR;
@@ -63,6 +64,17 @@
   // app tidies its own address later, and that must not change the door).
   var door = SITE_DOOR;
   try { door = pickDoor(window.location.pathname); } catch { /* keep the site door */ }
+  // The demo app's own page also names its door on its gate tag
+  // (<script src="/assets/gate.js" data-door="demo"> in the repo's root
+  // index.html, which the build serves only as /demo/index.html). So if a host
+  // ever answers an odd spelling of the address with the demo app (/demo//,
+  // an encoded /demo/%69ndex.html, /Demo/ on a case-blind server), the demo
+  // door still applies and the site key alone cannot show the demo. No other
+  // page carries this attribute, so every other page keeps the site door.
+  try {
+    var tag = document.currentScript;
+    if (tag && tag.getAttribute('data-door') === 'demo') door = DEMO_DOOR;
+  } catch { /* keep the door picked from the path */ }
 
   var SALT = door.salt;
   var DIGEST = door.digest;
