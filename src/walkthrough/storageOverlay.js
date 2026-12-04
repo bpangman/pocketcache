@@ -15,9 +15,14 @@
 
 import { LIVE_KEY } from './switch.js';
 
-// Keys that keep living in the real store: the password wall's key (both
-// stores), the live-mode key, and the chosen phone size (a viewing preference).
-const SURVIVORS = ['pc-site-access', LIVE_KEY, 'pc_demo_device'];
+// Keys that keep living in the real store: the password wall's two keys, one
+// per door (both stores each: landing/assets/gate.js remembers an unlock in
+// localStorage, or in sessionStorage when that is refused), the live-mode key,
+// and the chosen phone size (a viewing preference).
+// The demo door can still be on screen when this overlay goes up, so its key
+// MUST stay in this list: without it a correct password would be remembered
+// in memory only and asked for again on every load.
+const SURVIVORS = ['pc-site-access', 'pc-demo-access', LIVE_KEY, 'pc_demo_device'];
 
 /**
  * Install the overlay. Returns what happened:

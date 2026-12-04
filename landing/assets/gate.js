@@ -1,29 +1,86 @@
 /*
- * Temporary site-wide password wall for pocketcache.app.
+ * Temporary site-wide password wall for pocketcache.app. One wall, TWO DOORS.
  *
  * TO TURN THE WALL OFF: change GATE_ON below from true to false and push to main.
+ * That one word turns off both doors.
  *
  * Every deployed page loads this file synchronously at the top of <head>, so it
  * runs before anything paints. Until this browser has been unlocked it hides the
  * whole page and shows a blank PocketCache screen with one password box.
  *
- * Honest note: this is a curtain for casual visitors, not real security. The
- * site is static, so anyone determined can still download the page source. The
- * password is not stored here in clear text (only a salted SHA-256 digest), but
- * a static page cannot keep a secret from someone who reads its code.
+ * Which door a page gets depends on its address alone (pickDoor below):
+ *   - The demo app (/demo/ and /demo/index.html, with any query or fragment)
+ *     has its own password, accepted in any capitalisation.
+ *   - Every other page keeps the site password, typed exactly as given. That
+ *     includes the other pages the build copies into /demo/ (pitch.html,
+ *     404.html).
+ * The doors are independent: each has its own salted digest and its own
+ * remembered-unlock key, so opening one never opens the other. They look and
+ * read the same, and neither says which password it wants.
  *
- * The iPhone app (a Capacitor shell that loads /demo/) skips the wall: Capacitor
- * injects its native bridge at document start, before this script runs.
+ * Honest note: this is a curtain for casual visitors, not real security. The
+ * site is static, so anyone determined can still download the page source.
+ * Neither password is stored here in clear text (only salted SHA-256 digests),
+ * but a static page cannot keep a secret from someone who reads its code.
+ *
+ * The iPhone app (a Capacitor shell that loads /demo/) skips the wall, both
+ * doors: Capacitor injects its native bridge at document start, before this
+ * script runs.
  */
 (function () {
-  var GATE_ON = true; // set to false to turn the password wall off
+  var GATE_ON = true; // set to false to turn the password wall off (both doors)
 
   if (!GATE_ON) return;
 
-  var SALT = '424009e3aa9f82c5adf6a1426a739ff4';
-  var DIGEST = '1bdbe8437ae04e7448de03e184102c5c21bd8c86f8d53bc3e1df2d03a0c10b48';
-  var KEY = 'pc-site-access';
+  // The site door: every page except the demo app. The password is compared
+  // exactly as typed (only the spaces around it are dropped).
+  var SITE_DOOR = {
+    salt: '424009e3aa9f82c5adf6a1426a739ff4',
+    digest: '1bdbe8437ae04e7448de03e184102c5c21bd8c86f8d53bc3e1df2d03a0c10b48',
+    key: 'pc-site-access',
+    anyCase: false
+  };
+  // The demo door: the demo app only. Any capitalisation works, because the
+  // typed value is lower-cased before it is salted and hashed (the digest below
+  // is of the lower-case form).
+  var DEMO_DOOR = {
+    salt: 'ee4626574f8a6aed0b88ba58b83e76cb',
+    digest: 'd2824672610f6b6fc5d9194276add55fcb7e0e04030ca8d21d90f4764e432131',
+    key: 'pc-demo-access',
+    anyCase: true
+  };
+
+  // The door comes from the path alone, never the query or the fragment. Only
+  // these three exact paths are the demo app (the bare /demo is what some hosts
+  // serve before they redirect). Anything else gets the site door, including
+  // every other file under /demo/ and any unusual spelling of the address.
+  function pickDoor(pathname) {
+    if (pathname === '/demo' || pathname === '/demo/' || pathname === '/demo/index.html') return DEMO_DOOR;
+    return SITE_DOOR;
+  }
+
+  // Picked once, right now, from the address the page was opened with (the demo
+  // app tidies its own address later, and that must not change the door).
+  var door = SITE_DOOR;
+  try { door = pickDoor(window.location.pathname); } catch { /* keep the site door */ }
+
+  var SALT = door.salt;
+  var DIGEST = door.digest;
+  var KEY = door.key; // each door remembers its own unlock, under its own key
   var TITLE = 'PocketCache';
+
+  // The browser's own storage functions, taken now, before any page script has
+  // run. The demo app later swaps them for in-memory ones (its "nothing is
+  // saved" rule, src/walkthrough/storageOverlay.js) while this door can still
+  // be on screen. The unlock must reach the real store even then, or the reload
+  // after a correct password would ask again. That file also lists both door
+  // keys as allowed through, so either safeguard is enough on its own.
+  var nativeGet = null;
+  var nativeSet = null;
+  try {
+    if (typeof Storage.prototype.getItem === 'function') nativeGet = Storage.prototype.getItem;
+    if (typeof Storage.prototype.setItem === 'function') nativeSet = Storage.prototype.setItem;
+  } catch { /* no Storage prototype here: the stores' own methods are used */ }
 
   // Inside the native iPhone app: never show the wall. Capacitor injects
   // window.Capacitor (with isNativePlatform) and the "bridge" message handler
@@ -41,13 +98,22 @@
     return false;
   }
 
+  function getItem(s) {
+    if (nativeGet) { try { return nativeGet.call(s, KEY); } catch { /* use the store's own method */ } }
+    return s.getItem(KEY);
+  }
+  function setItem(s) {
+    if (nativeSet) { try { nativeSet.call(s, KEY, DIGEST); return; } catch { /* use the store's own method */ } }
+    s.setItem(KEY, DIGEST);
+  }
   function readStore(store) {
-    try { return window[store].getItem(KEY); } catch { return null; }
+    try { return getItem(window[store]); } catch { return null; }
   }
   function writeStore(store) {
     try {
-      window[store].setItem(KEY, DIGEST);
-      return window[store].getItem(KEY) === DIGEST;
+      var s = window[store];
+      setItem(s);
+      return getItem(s) === DIGEST;
     } catch { return false; }
   }
 
@@ -142,6 +208,7 @@
       if (!subtle || typeof TextEncoder === 'undefined') { wrong(); return; }
       busy = true;
       var value = (input.value || '').trim();
+      if (door.anyCase) value = value.toLowerCase();
       subtle.digest('SHA-256', new TextEncoder().encode(SALT + value)).then(function (buf) {
         busy = false;
         if (toHex(buf) !== DIGEST) { wrong(); return; }
