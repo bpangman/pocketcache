@@ -3302,13 +3302,17 @@ export default function Onboarding() {
     if (result === 'no-binding') setGateNotice('We could not find your nonprofit - enter their code below to continue.');
     return result;
   }
-  // WALKTHROUGH only, for "Already have an account? Sign in" on the sign-up
-  // screen. A real sign-in leaves a session that AppContext adopts; here there
-  // is none, so the identity that screen just saved is adopted before the
-  // usual routing and Home is the same signed-in account as the gate sign-in.
-  // Routes straight to the donor Home: resumeSession would read this render's
-  // (still empty) hasAccount and, after an admin sign-in earlier in the same
-  // session, send a donor sign-in to the admin dashboard.
+  // WALKTHROUGH only, for both donor sign-ins: "Already have an account? Sign
+  // in" on the sign-up screen and "Log into existing account" at the gate. A
+  // real sign-in leaves a session that AppContext adopts; here there is none,
+  // so the identity the sign-up screen just saved is adopted before routing
+  // (the gate sign-in has already adopted its own through onIdentityVerified)
+  // and Home is the same signed-in account either way.
+  // Routes straight to the donor Home: both screens call this half a second
+  // after the sign-in, through a function captured before it, so resumeSession
+  // would read a still empty hasAccount and, after an admin sign-in or a
+  // nonprofit sign-up earlier in the same session, send a donor sign-in to
+  // the admin dashboard.
   function wtResumeFromSignUp() {
     if (!hasAccount) {
       const identity = loadKey(IDENTITY_KEYS.identity);
@@ -3366,7 +3370,7 @@ export default function Onboarding() {
   if (step === 'gate-signin') return (
     <GateSignInScreen
       onBack={() => setStep('gate')}
-      onSignIn={resumeFromGateSignIn}
+      onSignIn={WALKTHROUGH ? wtResumeFromSignUp : resumeFromGateSignIn}
       onIdentityVerified={identity => { setHasAccount(identity); setAccountStatus('active'); }}
       onDemoAdmin={handleNpSignIn}
       onAdminSignIn={() => setStep('admin-signin')}
