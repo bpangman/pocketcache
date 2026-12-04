@@ -15,6 +15,9 @@
  *   - Every other page keeps the site password, typed exactly as given. That
  *     includes the other pages the build copies into /demo/ (pitch.html,
  *     404.html).
+ *   - The demo password opens the sample demo and nothing else. When the demo
+ *     address is about to run the REAL app instead (live mode, see
+ *     opensRealApp below), it keeps the site password.
  * The doors are independent: each has its own salted digest and its own
  * remembered-unlock key, so opening one never opens the other. They look and
  * read the same, and neither says which password it wants.
@@ -51,10 +54,11 @@
     anyCase: true
   };
 
-  // The door comes from the path alone, never the query or the fragment. Only
-  // these three exact paths are the demo app (the bare /demo is what some hosts
-  // serve before they redirect). Anything else gets the site door, including
-  // every other file under /demo/ (but see data-door just below).
+  // Only these three exact paths are the demo app (the bare /demo is what some
+  // hosts serve before they redirect). Anything else gets the site door,
+  // including every other file under /demo/ (but see data-door just below).
+  // The query and the fragment never turn a page INTO the demo; the one thing
+  // they can do is send the demo address back to the site door (opensRealApp).
   function pickDoor(pathname) {
     if (pathname === '/demo' || pathname === '/demo/' || pathname === '/demo/index.html') return DEMO_DOOR;
     return SITE_DOOR;
@@ -75,6 +79,42 @@
     var tag = document.currentScript;
     if (tag && tag.getAttribute('data-door') === 'demo') door = DEMO_DOOR;
   } catch { /* keep the door picked from the path */ }
+
+  // The demo door opens the sample demo and nothing else. The same address can
+  // also run the REAL web app: "live mode" (?live=1 on the address, or the
+  // remembered pc-live-mode key) and any web view the app itself takes for the
+  // iPhone shell. Those loads are the actual app (real sign-in, real money
+  // screens, the owner console), so they keep the SITE door, exactly as before
+  // the demo had a door of its own.
+  //
+  // This is a copy, on purpose, of the two checks in src/walkthrough/switch.js
+  // (detectNative and detectLive), written to answer the way that file answers
+  // in every case, including when something throws. KEEP THE TWO IN STEP: if
+  // that file ever calls a load "real" that this one calls "demo", the demo
+  // password would open the real app.
+  function opensRealApp() {
+    // detectNative: wider than isNativeShell below (the bridge handler alone
+    // is enough, and an error counts as native).
+    try {
+      var cap = window.Capacitor;
+      if (cap !== undefined && cap !== null) {
+        var isNative = cap.isNativePlatform;
+        if (isNative !== undefined && isNative !== null && cap.isNativePlatform()) return true;
+      }
+      var wk = window.webkit;
+      var handlers = (wk !== undefined && wk !== null) ? wk.messageHandlers : undefined;
+      if (handlers !== undefined && handlers !== null && handlers.bridge) return true;
+    } catch { return true; }
+    // detectLive: the address wins over the remembered key; ?live=0 is the demo.
+    var p = null;
+    try { p = new URLSearchParams(window.location.search).get('live'); } catch { /* no param */ }
+    if (p === '1') return true;
+    if (p === '0') return false;
+    // Read straight from the store: no page script has run yet, so this is the
+    // browser's own storage. Unreadable storage cannot hold live mode.
+    try { return window.localStorage.getItem('pc-live-mode') === '1'; } catch { return false; }
+  }
+  if (door === DEMO_DOOR && opensRealApp()) door = SITE_DOOR;
 
   var SALT = door.salt;
   var DIGEST = door.digest;
