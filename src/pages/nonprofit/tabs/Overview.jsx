@@ -21,13 +21,20 @@ import gmLogoUrl from '../../../assets/gm-logo.svg';
 import { copyText } from '../../../lib/clipboard';
 import { WALKTHROUGH } from '../../../walkthrough/index.js';
 
-// WALKTHROUGH (the web demo): the sample program's headline figures (this
-// month's total, last month's gross) are wider than the phone cards at the
-// regular sizes, so they ran off the card edge or were cut short. The phone
-// layout is always 390 wide (ScaleFit REF_W), so one size serves every device.
+// WALKTHROUGH (the web demo): the sample program's headline figures ("2,512"
+// and "$23,400.00" side by side, "$27,882.60" last month) are wider than the
+// phone cards at the regular sizes, so they ran off the card edge or were cut
+// short. The phone layout is always 390 wide (ScaleFit REF_W), so one size
+// serves every device; the sizes below leave room for the web font too. A stat
+// value keeps its 20px line, so the three tiles' labels stay level.
 // Everywhere else these are null and the figures keep the sizes they have today.
-const WT_HERO_FIGURE = WALKTHROUGH ? { fontSize: 32, lineHeight: 1 } : null;
-const wtStatValue = (value) => (WALKTHROUGH && String(value).length >= 9 ? { fontSize: 15, lineHeight: '20px' } : null);
+const WT_HERO_FIGURE = WALKTHROUGH ? { fontSize: 26, lineHeight: 1 } : null;
+const wtStatValue = (value) => {
+  if (!WALKTHROUGH) return null;
+  const chars = String(value).length;
+  if (chars >= 10) return { fontSize: 12, lineHeight: '20px' };
+  return chars >= 9 ? { fontSize: 15, lineHeight: '20px' } : null;
+};
 
 // Six empty months so the chart keeps its axis (and its height) while a real
 // org has no donors yet - a blank card would read as a loading failure.

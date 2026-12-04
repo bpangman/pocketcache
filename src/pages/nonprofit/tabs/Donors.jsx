@@ -14,6 +14,11 @@ import { WALKTHROUGH } from '../../../walkthrough/index.js';
 // thousands, so they print with a thousands separator ("2,512 active").
 // Everywhere else a count prints exactly as it does today.
 const count = (n) => (WALKTHROUGH ? fmtCount(n) : n);
+// The three counts are wider there too ("2,512 active  216 paused  98 below
+// min"), so the line is a touch smaller and each count stays with its word; if
+// the line still does not fit, a whole count moves down rather than a word.
+const WT_COUNTS_LINE = WALKTHROUGH ? { fontSize: 13, columnGap: 12, rowGap: 2, flexWrap: 'wrap' } : null;
+const WT_COUNT = WALKTHROUGH ? { whiteSpace: 'nowrap' } : undefined;
 
 function StatusChip({ status }) {
   const map = {
@@ -148,10 +153,10 @@ export default function Donors() {
   const header = (
     <>
       <div className="flex items-center justify-between mb-3">
-        <div className="flex gap-4 text-sm text-ink-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          <span><strong className="font-bold" style={{ color: 'var(--green)' }}>{count(counts.active)}</strong> active</span>
-          <span><strong className="font-bold text-slate">{count(counts.paused)}</strong> paused</span>
-          <span><strong className="font-bold" style={{ color: 'var(--warning)' }}>{count(counts.belowMin)}</strong> below min</span>
+        <div className="flex gap-4 text-sm text-ink-2" style={{ fontVariantNumeric: 'tabular-nums', ...WT_COUNTS_LINE }}>
+          <span style={WT_COUNT}><strong className="font-bold" style={{ color: 'var(--green)' }}>{count(counts.active)}</strong> active</span>
+          <span style={WT_COUNT}><strong className="font-bold text-slate">{count(counts.paused)}</strong> paused</span>
+          <span style={WT_COUNT}><strong className="font-bold" style={{ color: 'var(--warning)' }}>{count(counts.belowMin)}</strong> below min</span>
         </div>
         <DemoPill />
       </div>
