@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppProvider, useApp } from './store/AppContext';
 import { NpProvider } from './store/NpContext';
 import { ThemeProvider, useTheme } from './store/ThemeContext';
@@ -594,6 +594,12 @@ function useWindowSize() {
   return size;
 }
 
+// WALKTHROUGH desktop frame only (see PhoneFrame): below this window height
+// the page uses tighter spacing, and the phone never drops below this scale
+// (a window shorter than that scrolls instead).
+const WT_TIGHT_BELOW = 1200;
+const WT_MIN_SCALE = 0.5;
+
 function PhoneFrame({ children, compact = false }) {
   const brand = useTheme();
   const [deviceId, setDeviceId] = useState(loadDevice);
@@ -604,18 +610,54 @@ function PhoneFrame({ children, compact = false }) {
   // space for the wordmark, caption, gaps and page padding.
   const chromeV = 150;
   const BEZEL = 28; // 14px decorative ring on each side (box-shadow)
-  const pagePad = compact ? 16 : 32;
+  // WALKTHROUGH (desktop): the whole phone always fits the window height, so
+  // its top never sits above the window. Short windows get tighter spacing.
+  const wtFit = WALKTHROUGH && !compact;
+  const wtTight = wtFit && windowH < WT_TIGHT_BELOW;
+  const pagePad = compact || wtTight ? 16 : 32;
   // Never overflow a narrow screen sideways.
   const widthFit = (windowW - 2 * pagePad - BEZEL) / device.width;
+  // WALKTHROUGH: the height everything except the phone takes (wordmark,
+  // label, device picker, caption, gaps, page padding), measured, because the
+  // picker wraps onto more rows in narrower windows and once the web font
+  // arrives. Re-measured whenever the column changes height; the phone itself
+  // is left out of the sum, so resizing it never feeds back into the measure.
+  // Until the first measured size has painted, the frame jumps to its size
+  // instead of animating there (no zoom on every page load).
+  const columnRef = useRef(null);
+  const sizerRef = useRef(null);
+  const [wtChromeH, setWtChromeH] = useState(320);
+  const [wtSettled, setWtSettled] = useState(false);
+  useLayoutEffect(() => {
+    if (!wtFit) return undefined;
+    const col = columnRef.current;
+    if (!col) return undefined;
+    const measure = () => {
+      const others = Array.from(col.children).filter(c => c !== sizerRef.current);
+      const gap = parseFloat(getComputedStyle(col).rowGap) || 0;
+      const h = Math.ceil(others.reduce((sum, c) => sum + c.offsetHeight, 0) + gap * others.length + 2 * pagePad);
+      setWtChromeH(prev => (Math.abs(prev - h) > 1 ? h : prev));
+    };
+    measure();
+    const raf = requestAnimationFrame(() => requestAnimationFrame(() => setWtSettled(true)));
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    ro?.observe(col);
+    return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
+  }, [wtFit, pagePad]);
+  const frameMotion = { duration: !wtFit || wtSettled ? 0.35 : 0, ease: 'easeInOut' };
   // Compact (a real phone that lands on the mockup) fits by height AND width.
   // The desktop demo instead never draws the app below 1:1 CSS px: ScaleFit
   // renders the REF_W-wide app at device.width / REF_W, so the frame scales by
   // the inverse (1.04 at 375 wide, 1.08 at 360, 1 for wider presets) and every 44px
   // tap target lands at 44px on screen. A short window scrolls the page rather
   // than shrinking the phone (it used to land at about 75% on a 900px window).
+  // WALKTHROUGH instead fits the window height as well (a few px of slack so
+  // rounding never adds a scrollbar), down to WT_MIN_SCALE.
   const outerScale = compact
     ? Math.min(1, (windowH - chromeV) / (device.height + BEZEL), widthFit)
-    : Math.min(Math.max(1, REF_W / device.width), widthFit);
+    : wtFit
+      ? Math.min(widthFit, Math.max(WT_MIN_SCALE, Math.min(Math.max(1, REF_W / device.width), (windowH - wtChromeH - 4) / device.height)))
+      : Math.min(Math.max(1, REF_W / device.width), widthFit);
 
   function handleDeviceChange(id) {
     setDeviceId(id);
@@ -624,7 +666,7 @@ function PhoneFrame({ children, compact = false }) {
 
   return (
     <div
-      className={`flex items-center justify-center relative overflow-hidden ${compact ? 'p-4' : 'p-8'}`}
+      className={`flex items-center justify-center relative overflow-hidden ${compact || wtTight ? 'p-4' : 'p-8'}`}
       style={{ background: 'linear-gradient(135deg, #0B2A4A 0%, #003865 50%, #0B2A4A 100%)', minHeight: '100dvh' }}
     >
       {/* Ambient glow  -  follows brand color */}
@@ -638,7 +680,7 @@ function PhoneFrame({ children, compact = false }) {
         style={{ background: `radial-gradient(circle, ${brand.secondary}88 0%, transparent 70%)` }}
       />
 
-      <div className="flex flex-col items-center gap-6 relative z-10">
+      <div ref={columnRef} className={`flex flex-col items-center ${wtTight ? 'gap-4' : 'gap-6'} relative z-10`}>
         {/* Brand wordmark outside phone  -  animates when cause changes */}
         <motion.div
           key={brand.appName}
@@ -684,14 +726,15 @@ function PhoneFrame({ children, compact = false }) {
         {/* Sizer: layout box tracks the SCALED visual size so the flex column never
             reserves phantom space (transform: scale doesn't shrink layout). */}
         <motion.div
+          ref={sizerRef}
           animate={{ width: device.width * outerScale, height: device.height * outerScale }}
-          transition={{ duration: 0.35, ease: 'easeInOut' }}
+          transition={frameMotion}
           style={{ position: 'relative', flexShrink: 0 }}
         >
           {/* Phone frame  -  animates dimensions when device changes */}
           <motion.div
             animate={{ width: device.width, height: device.height, scale: outerScale }}
-            transition={{ duration: 0.35, ease: 'easeInOut' }}
+            transition={frameMotion}
             style={{
               transformOrigin: 'top left',
               background: '#fff',
@@ -721,7 +764,9 @@ function PhoneFrame({ children, compact = false }) {
             </div>
             {/* App content scaled to device viewport */}
             <div className="w-full h-full relative">
-              <ScaleFit viewport={device}>
+              {/* WALKTHROUGH: the app starts below the drawn notch and clock,
+                  as it starts below the real ones on an iPhone. */}
+              <ScaleFit viewport={device} safeTop={WALKTHROUGH ? (device.id === 'se' ? 24 : 32) : null}>
                 {children}
               </ScaleFit>
             </div>

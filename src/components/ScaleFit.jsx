@@ -60,12 +60,16 @@ function useViewportWidth() {
  *   - Renders a 100%/100% wrapper (no safe-area insets, no full-window sizing).
  *   - All scale math is identical.
  *
+ * When `safeTop` is provided (WALKTHROUGH desktop phone frame only): the
+ * height in frame px of the notch and clock the frame draws over the top of
+ * the screen. The app gets it as its top safe area, like a real iPhone's.
+ *
  * When `reserveTop` is provided (WALKTHROUGH only - the demo label strip above
  * the app, see App.jsx): a CSS length in brackets that something above this box
  * already takes. The box is that much shorter than the window, and the top
  * safe-area inset is not handed to the app a second time (the strip took it).
  */
-export default function ScaleFit({ children, viewport, reserveTop = null }) {
+export default function ScaleFit({ children, viewport, reserveTop = null, safeTop = null }) {
   const windowVw = useViewportWidth();
   const contentRef = useRef(null);
 
@@ -100,6 +104,7 @@ export default function ScaleFit({ children, viewport, reserveTop = null }) {
       <div style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden' }}>
         <div
           style={{
+            ...(safeTop != null ? { '--pc-safe-top': `${safeTop / scale}px` } : {}),
             position: 'absolute',
             top: 0,
             left: `calc(50% - ${REF_W / 2}px)`,

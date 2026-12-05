@@ -96,7 +96,10 @@ export default function Activity() {
   // MONTHLY_DATA is what made "This Month $9.26" sit above a $4.63 bar at 2x.
   // Demo dataset only: a real account has no multi-month history to chart yet,
   // so the chart itself is demo-gated below.
-  const history = monthlyHistoryFor(demoData.monthlyData, pendingRoundUps);
+  // Walkthrough: a Give Extra gift joins "This Month" above, so the chart's
+  // in-progress point carries it too (extras is 0 outside the walkthrough
+  // while demoActive, and the chart only renders while demoActive).
+  const history = monthlyHistoryFor(demoData.monthlyData, WALKTHROUGH ? thisMonth : pendingRoundUps);
 
   // Current month label derived from the history data  -  never hardcoded
   const currentEntry = history[history.length - 1];
@@ -106,11 +109,23 @@ export default function Activity() {
   // charged yet, so counting it would overstate what a donor can substantiate).
   // A real account has ZERO completed months of charge history - honest zeros,
   // never the demo dataset's totals.
+  // Walkthrough: Home's lifetime total counts a Give Extra gift the moment it
+  // is made, so this card does too, when the gift falls in the card's year.
+  // The gifts are dated today (the month in progress); only in January is
+  // that a different year from the card's, and the card then says so.
+  const wtGiftCount = WALKTHROUGH ? rows.filter(r => r.gift).length : 0;
+  const wtGiftTotal = WALKTHROUGH && wtGiftCount > 0 ? extras : 0;
   const taxYear = WALKTHROUGH ? wtTaxYear(demoData.monthlyData) : new Date().getFullYear();
-  const tax = demoActive
+  const wtGiftYear = demoData.monthlyData[demoData.monthlyData.length - 1].year;
+  const wtGiftInCard = wtGiftTotal > 0 && wtGiftYear === taxYear;
+  const taxBase = demoActive
     ? taxYearSummary(pendingRoundUps, taxYear, demoData.monthlyData)
     : { donated: 0, months: 0, feeMonths: 0 };
+  const tax = wtGiftInCard
+    ? { ...taxBase, donated: parseFloat((taxBase.donated + wtGiftTotal).toFixed(2)) }
+    : taxBase;
   const taxMonthsLabel = tax.months === 1 ? '1 completed month' : `${tax.months} completed months`;
+  const wtGiftLabel = wtGiftCount === 1 ? '1 extra gift' : `${wtGiftCount} extra gifts`;
 
   // MoM display (computed from the demo dataset - meaningless for a fresh
   // real account, so it only renders while demoActive)
@@ -214,12 +229,18 @@ export default function Activity() {
                 {tax.months === 0
                   ? 'No completed months yet this year'
                   : `Donated across ${taxMonthsLabel}`}
+                {wtGiftInCard && `, plus ${wtGiftLabel} today`}
                 {' · '}{currentMonthLabel} still in progress
               </p>
+              {wtGiftTotal > 0 && !wtGiftInCard && (
+                <p className="text-slate text-[13px] mt-1">
+                  {wtGiftCount === 1 ? 'Your extra gift today counts' : `Your ${wtGiftCount} extra gifts today count`} toward {wtGiftYear}.
+                </p>
+              )}
             </div>
           </div>
           <p className="text-ink-2 text-[13px] leading-relaxed mt-3 pt-3 border-t border-line">
-            Your round-ups are tax-deductible. The $1 monthly app fee is not (${fmtMoney(tax.feeMonths)} so far
+            Your round-ups{wtGiftTotal > 0 ? ' and gifts are' : ' are'} tax-deductible. The $1 monthly app fee is not (${fmtMoney(tax.feeMonths)} so far
             this year). {selectedNonprofit.shortName} issues your receipt.
           </p>
           {/* Quiet text link, not a filled button: the export lives in Settings and
