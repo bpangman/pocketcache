@@ -273,8 +273,13 @@ export default function NpSettings() {
           className="rounded-panel p-5 text-white relative overflow-hidden pc-on-dark"
           style={{ background: `linear-gradient(135deg, ${color} 0%, #001a33 100%)` }}
         >
-          <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/3" />
-          <p className="text-white/70 text-[11px] font-semibold uppercase mb-1" style={LABEL_STYLE}>Branding Preview</p>
+          {/* Corner glow, tucked above the organization name: a 32px radius
+              around the corner ends before the name's line (about 40px down),
+              and the short label beside it never runs that far right. The old
+              128px circle reached 64px down and 85px in, behind the end of a
+              long name. */}
+          <div aria-hidden data-testid="tile-corner-decor" className="absolute top-0 right-0 w-16 h-16 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
+          <p className="text-white/70 text-[11px] font-semibold uppercase mb-1 relative z-10" style={LABEL_STYLE}>Branding Preview</p>
           <p className="text-white font-bold text-xl relative z-10">{name || 'Your Organization'}</p>
           <p className="text-white/70 text-xs mt-1 relative z-10 leading-relaxed line-clamp-2">{mission}</p>
           <div className="mt-3 flex items-center gap-2 relative z-10">

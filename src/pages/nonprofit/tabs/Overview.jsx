@@ -248,7 +248,13 @@ export default function Overview() {
           className="rounded-panel p-5 text-white overflow-hidden relative pc-on-dark"
           style={{ background: `linear-gradient(135deg, ${accent} 0%, #001a33 100%)` }}
         >
-          <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
+          {/* Corner glow, tucked above the figures like the one on the
+              Settings tab's Branding Preview: a 32px radius around the corner
+              ends before the figure line (about 40px down), and the short
+              This Month label never runs that far right. The old 160px
+              circle reached 80px down and 80px in, so on a phone the This
+              Month label and figure sat over it. */}
+          <div aria-hidden data-testid="tile-corner-decor" className="absolute top-0 right-0 w-16 h-16 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
           <div className="relative z-10">
             <div className="flex items-start gap-6">
               <div>

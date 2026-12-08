@@ -914,8 +914,15 @@ function ActivityView({ pending, history, org, multiplier, onSettings, hasRealBa
           {/* This month + the monthly chart, the two facts that belong together:
               the final bar IS this figure (both read monthlyHistory). */}
           <div style={{ ...CARD, padding: 24 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
-              <div>
+            {/* The badge below never wraps its text, so in a pane narrower than
+                this page was drawn for (an iPad Slide Over pane, a desktop
+                window dragged down to phone width - App.jsx keeps this page
+                mounted through both) it ran out past the card's right edge.
+                The left column takes the leftover room exactly as before, and
+                flex-wrap only acts when the amount and the badge cannot share
+                a row: the badge then drops under the column instead. */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px 16px' }}>
+              <div style={{ flex: '1 1 0%' }}>
                 <p style={capsLabel}>
                   This month
                 </p>

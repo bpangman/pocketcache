@@ -118,7 +118,12 @@ export default function Share() {
           className="rounded-panel overflow-hidden card-shadow"
         >
           <div className="p-6 text-white relative overflow-hidden pc-on-dark" style={{ background: brand.gradient }}>
-            <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/3" />
+            {/* Corner glow, sized to stay inside the 24px corner padding: a
+                32px radius around the corner stops short of the content box
+                (whose corner is 34px away), so the logo row can never sit over
+                it, however long the app name is or however it wraps. The old
+                128px circle reached 64px down and 85px in, under that row. */}
+            <div aria-hidden data-testid="tile-corner-decor" className="absolute top-0 right-0 w-16 h-16 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
             <div className="relative z-10">
               <div className="flex items-center gap-2 mb-4">
                 {brand.brandLogoUrl ? (

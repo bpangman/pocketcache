@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 // eslint-disable-next-line no-unused-vars
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   CheckCircle, ArrowRight, Lock, ArrowLeft, ChevronDown, Info,
-  ScanLine, Hourglass, AlertTriangle, Coffee, ShoppingCart, Car, Landmark, CreditCard, Mail,
+  ScanLine, Hourglass, AlertTriangle, Coffee, ShoppingCart, Car, Landmark, CreditCard, Mail, Loader2,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import bgcaLogoUrl from '../assets/bgca-logo.png';
@@ -46,7 +46,7 @@ import { pcBeacon } from '../lib/beacon.js';
 import { copyText } from '../lib/clipboard';
 import { useStepHistory } from '../lib/stepHistory';
 import { loadDonorDraft, saveDonorDraft, clearDonorDraft, saveDonorProgress, loadDonorProgress, WEB_STEP_TO_APP_STEP } from '../lib/donorDraft';
-import { WALKTHROUGH, WT_DONOR, WT_JOIN_CODE, WT_ADMIN_EMAIL, WT_CODE } from '../walkthrough/index.js';
+import { WALKTHROUGH, WT_DONOR, WT_JOIN_CODE, WT_ADMIN_EMAIL, WT_CODE, WT_MS, WT_TRACKED_CARD } from '../walkthrough/index.js';
 
 // ─── Shared class strings (DESIGN.md type scale) ─────────────────────────────
 // 11px caps label and 13px helper copy, in --slate so both clear AA on white
@@ -1692,6 +1692,51 @@ export const PAYMENT_OPTIONS = [
   },
 ];
 
+// WALKTHROUGH only: the line that appears inside the Bank Account radio card
+// once it is picked - "Selecting your linked account…" for a beat, then the
+// bank that was selected. It stands in for the separate "Bank account to
+// charge" panel (see PaymentMethodScreen), which asked a demo visitor for two
+// more taps they did not understand.
+//
+// Plain text and spans only, on purpose: it sits inside a <button
+// role="radio">, where nothing may be interactive and only inline content is
+// valid. Never mounted outside the walkthrough, so its hook costs the real app
+// nothing.
+function WtBankPickLine({ source }) {
+  // MotionConfig's reducedMotion="user" only drops transforms; the height
+  // reveal is turned off here so nothing slides for those visitors.
+  const reduceMotion = useReducedMotion();
+  return (
+    <motion.span
+      initial={reduceMotion ? false : { height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      transition={{ duration: 0.2, ease: 'easeOut' }}
+      className="block overflow-hidden"
+      data-testid="wt-bank-pick"
+    >
+      {source ? (
+        <motion.span
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2 }}
+          className="flex items-start gap-1.5 pt-2 text-[13px] font-semibold"
+          style={{ color: 'var(--teal-700)' }}
+        >
+          <CheckCircle size={15} className="shrink-0 mt-px" style={{ color: 'var(--teal-ui)' }} aria-hidden />
+          {/* The mask and "selected" wrap together, so a long bank name never
+              leaves "selected" alone on a second line. */}
+          <span>{source.institution} <span className="whitespace-nowrap">····{source.last4} selected</span></span>
+        </motion.span>
+      ) : (
+        <span className={`flex items-center gap-1.5 pt-2 ${HELP}`}>
+          <Loader2 size={15} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
+          Selecting your linked account…
+        </span>
+      )}
+    </motion.span>
+  );
+}
+
 function PaymentMethodScreen({ onNext, onBack, linkedBank, showDemo }) {
   const {
     frameRef, scrollRef, heroRef, onScroll,
@@ -1716,6 +1761,26 @@ function PaymentMethodScreen({ onNext, onBack, linkedBank, showDemo }) {
   // tracking source, never a bank to charge (lib/plaid.js isDebitableBank).
   const debitableBank = isDebitableBank(linkedBank) ? linkedBank : null;
   const options = PAYMENT_OPTIONS.filter(o => showDemo || !o.demoOnly);
+
+  // WALKTHROUGH only: picking Bank Account selects the linked sample bank by
+  // itself - no "Bank account to charge" panel, no teal box, no Authorize tap.
+  // After a short beat (WT_MS.bankPick, with Continue held) achSource is set
+  // to exactly what BankPaymentAuth's onAuthorized would have passed, so
+  // Continue, the later steps and Settings cannot tell the two paths apart.
+  // A visitor who got here without a debitable bank gets the sample one, so
+  // the step never dead-ends on a bank connection that does not exist here.
+  // One timer at most: a second tap on the same card changes nothing this
+  // effect depends on, and leaving the option or the screen clears it. An
+  // account already selected is kept across a switch to another option and
+  // back, as the real panel keeps its authorization.
+  const wtBank = debitableBank ?? WT_TRACKED_CARD;
+  useEffect(() => {
+    if (!WALKTHROUGH || selected !== 'ach' || achSource) return undefined;
+    const timer = setTimeout(() => {
+      setAchSource({ institution: wtBank.institution ?? wtBank.name, name: wtBank.name, last4: wtBank.last4 });
+    }, WT_MS.bankPick);
+    return () => clearTimeout(timer);
+  }, [selected, achSource, wtBank]);
 
   function handleContinue() {
     if (!selected) return;
@@ -1833,6 +1898,7 @@ function PaymentMethodScreen({ onNext, onBack, linkedBank, showDemo }) {
                   )}
                 </div>
                 <p className={`${HELP} mt-1`}>{opt.sub}</p>
+                {WALKTHROUGH && opt.id === 'ach' && selected === 'ach' && <WtBankPickLine source={achSource} />}
               </div>
               <div
                 aria-hidden
@@ -1848,11 +1914,26 @@ function PaymentMethodScreen({ onNext, onBack, linkedBank, showDemo }) {
           ))}
           </div>
 
+          {/* WALKTHROUGH only: the line inside the Bank Account card becomes
+              part of that radio's own name, and a screen reader does not
+              re-read a name that changes under it - so the same words are
+              announced from here. Always mounted, so the first change is
+              heard; visually hidden and out of flow, so nothing moves. */}
+          {WALKTHROUGH && (
+            <p className="sr-only" role="status" aria-live="polite">
+              {selected !== 'ach' ? ''
+                : achSource ? `${achSource.institution} account ending in ${achSource.last4} selected`
+                  : 'Selecting your linked account…'}
+            </p>
+          )}
+
           {/* Bank account authorization panel (item 2) - appears the moment
               the option is picked; Continue stays gated until a source is
               explicitly authorized. Only a debitable Plaid bank is offered as
-              the pre-linked source (debitableBank above). */}
-          {selected === 'ach' && (
+              the pre-linked source (debitableBank above). Never drawn in the
+              walkthrough, where the bank selects itself inside the option's
+              own card (WtBankPickLine). */}
+          {selected === 'ach' && !WALKTHROUGH && (
             <div className="rounded-2xl p-4 bg-white" style={{ border: '1px solid var(--line)', boxShadow: 'var(--shadow-1)' }}>
               <p className={`${CAPS} pb-2`}>Bank account to charge</p>
               <BankPaymentAuth
@@ -1917,7 +1998,7 @@ function PaymentMethodScreen({ onNext, onBack, linkedBank, showDemo }) {
           >
             {!selected ? 'Choose a payment method'
               : selected === 'apple_pay' ? 'Pay with Apple Pay →'
-                : !achReady ? 'Authorize a bank account above'
+                : !achReady ? (WALKTHROUGH ? 'Continue →' : 'Authorize a bank account above') // walkthrough: there is no panel above to point at
                   : 'Continue →'}
           </Button>
           <p className={`text-center ${HELP} leading-relaxed px-2 mt-3`}>

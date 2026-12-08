@@ -247,6 +247,71 @@ body {
   background: transparent;
 }
 
+/* WALKTHROUGH only. App.jsx puts .pc-wt-app on the app container when the
+   walkthrough switch is on and never otherwise, so the real app never matches
+   anything below.
+   No scroll bar is drawn anywhere inside the app area: in the desktop phone
+   mockup a bar down the right edge of the "screen" is what a browser draws and
+   an iPhone does not. Scrolling itself is untouched (wheel, touch, keys), and
+   so is the browser's own page bar, which sits outside this container. The
+   .pc-scrollbar selectors are repeated so this wins on weight, wherever the
+   rules above end up in the file. */
+.pc-wt-app *,
+.pc-wt-app .pc-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.pc-wt-app *::-webkit-scrollbar,
+.pc-wt-app .pc-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* WALKTHROUGH only: the "Scroll" pill that stands in for the bar
+   (src/walkthrough/WalkthroughScrollHint.jsx sets left / top and data-on).
+   The anchor is its bottom-centre. Never interactive: taps and the wheel go
+   straight through to the screen underneath. */
+.pc-wt-scroll-hint {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 9px 5px 12px;
+  border-radius: var(--r-pill);
+  background: rgba(11,42,74,0.82);
+  border: 1px solid rgba(255,255,255,0.16);
+  box-shadow: var(--shadow-2);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+  /* 400ms: keep in step with FADE_MS in WalkthroughScrollHint.jsx */
+  transition: opacity 400ms ease;
+}
+.pc-wt-scroll-hint[data-on="true"] {
+  opacity: 1;
+}
+/* Only the chevron moves, and only while the pill is showing. */
+.pc-wt-scroll-hint[data-on="true"] svg {
+  animation: pc-wt-scroll-bob 1.4s ease-in-out infinite;
+}
+@keyframes pc-wt-scroll-bob {
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Fade only. */
+  .pc-wt-scroll-hint[data-on="true"] svg {
+    animation: none;
+  }
+}
+
 /* Gradient text - follows the active brand color */
 .gradient-text {
   background: linear-gradient(135deg, var(--brand-primary, #FBBF24), var(--brand-secondary, #0D9488));

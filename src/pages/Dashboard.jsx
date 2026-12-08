@@ -579,7 +579,14 @@ export default function Dashboard() {
           className="rounded-panel p-6 text-white overflow-hidden relative pc-on-dark"
           style={{ background: brand.gradient }}
         >
-          <div className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
+          {/* Corner glow, kept at full size on this tile only: the label next
+              to it is short, and the figure starts low enough that its digits
+              stay clear of the arc all the way to $99,999.99. That holds on
+              every phone, because the app is always laid out 390px wide and
+              then scaled (ScaleFit), so this tile is always 358px. The smaller
+              tiles tuck theirs into the corner instead, because their
+              lettering does reach it. */}
+          <div aria-hidden data-testid="tile-corner-decor" className="absolute top-0 right-0 w-40 h-40 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
           <div className="absolute bottom-0 left-0 w-24 h-24 rounded-full bg-black/10 translate-y-1/2 -translate-x-1/2" />
           <div className="relative z-10">
             <p className="text-white/70 text-[11px] font-semibold uppercase tracking-[0.06em]">Total Donated</p>

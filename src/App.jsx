@@ -23,6 +23,7 @@ import { safeBottom } from './lib/safeArea';
 import { LaunchSplash } from './components/SplashAnimation';
 import { WALKTHROUGH } from './walkthrough/index.js';
 import WalkthroughLabel from './walkthrough/WalkthroughLabel.jsx';
+import WalkthroughScrollHint from './walkthrough/WalkthroughScrollHint.jsx';
 
 // ─── Route-level code splitting ───────────────────────────────────────────────
 //
@@ -483,10 +484,14 @@ function Toast({ message, nearSheet = false, fixed = false }) {
 // back-navigation or page hops (see SplashAnimation.jsx).
 function AppContent() {
   return (
-    <div className="w-full h-full relative">
+    // WALKTHROUGH: pc-wt-app marks the app area for src/index.css, which draws
+    // no scroll bar anywhere inside it; the "Scroll" pill below says what the
+    // bar used to. The real app gets neither.
+    <div className={WALKTHROUGH ? 'w-full h-full relative pc-wt-app' : 'w-full h-full relative'}>
       <AppSurfaces />
       <LaunchSplash />
       {WALKTHROUGH && <Suspense fallback={null}><WalkthroughNotice /></Suspense>}
+      {WALKTHROUGH && <WalkthroughScrollHint />}
     </div>
   );
 }

@@ -155,29 +155,40 @@ export default function Activity() {
         {/* Summary card. The lifetime total lives on Home's hero, not here, and the
             billing explainer lives in Settings  -  one home per fact. */}
         <div className="bg-white rounded-card p-4 card-shadow">
-          <div className="flex justify-between items-start mb-4">
-            <div>
-              <p className="text-slate text-[11px] font-semibold uppercase tracking-[0.06em]">This Month</p>
-              <p className="text-3xl font-bold text-ink mt-1 tabular-nums">${fmtMoney(thisMonth)}</p>
-              {extras > 0 && (
-                <p className="text-slate text-[13px] mt-0.5">Incl. ${fmtMoney(extras)} extra gift</p>
-              )}
-              <div className="flex items-center gap-1.5 mt-1">
-                <OrgLogo nonprofit={selectedNonprofit} size={4} rounded="md" />
-                <span className="text-xs font-semibold text-ink-2 truncate">{selectedNonprofit.name}</span>
+          {/* Only the label and the amount share a row with the month-over-month
+              badge. The gift line and the organisation name sit below at the
+              tile's full width: next to the badge, a long name ("Boys & Girls
+              Clubs of America") took the room and pushed the badge out past the
+              tile's right edge. Below it, the name only truncates when the tile
+              itself is too narrow for it.
+              flex-wrap + max-w-full are the last resort that keeps the badge
+              inside at any width: when a large amount and the badge cannot
+              share a row, the badge drops under the amount instead. */}
+          <div className="mb-4">
+            <div className="flex flex-wrap justify-between items-start gap-x-2 gap-y-1">
+              <div>
+                <p className="text-slate text-[11px] font-semibold uppercase tracking-[0.06em]">This Month</p>
+                <p className="text-3xl font-bold text-ink mt-1 tabular-nums">${fmtMoney(thisMonth)}</p>
               </div>
+              {momDisplay && (
+                <span
+                  className="text-xs font-semibold px-2.5 py-1 rounded-pill shrink-0 max-w-full mt-0.5"
+                  style={{
+                    color: momChange >= 0 ? GREEN : 'var(--danger)',
+                    background: momChange >= 0 ? 'rgba(5,150,105,0.08)' : 'var(--danger-50)',
+                  }}
+                >
+                  {momDisplay}
+                </span>
+              )}
             </div>
-            {momDisplay && (
-              <span
-                className="text-xs font-semibold px-2.5 py-1 rounded-pill shrink-0 mt-0.5"
-                style={{
-                  color: momChange >= 0 ? GREEN : 'var(--danger)',
-                  background: momChange >= 0 ? 'rgba(5,150,105,0.08)' : 'var(--danger-50)',
-                }}
-              >
-                {momDisplay}
-              </span>
+            {extras > 0 && (
+              <p className="text-slate text-[13px] mt-0.5">Incl. ${fmtMoney(extras)} extra gift</p>
             )}
+            <div className="flex items-center gap-1.5 mt-1">
+              <OrgLogo nonprofit={selectedNonprofit} size={4} rounded="md" />
+              <span className="text-xs font-semibold text-ink-2 truncate">{selectedNonprofit.name}</span>
+            </div>
           </div>
           {/* Monthly chart: demo dataset only. A real account has no
               multi-month history yet - its story is this month, live.

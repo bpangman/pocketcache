@@ -169,7 +169,12 @@ export default function MyCause() {
             className="rounded-card p-4 text-white relative overflow-hidden pc-on-dark"
             style={{ background: brand.gradient }}
           >
-            <div className="absolute top-0 right-0 w-32 h-32 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/3" />
+            {/* Corner glow, tucked above the quote: a 32px radius around the
+                corner ends before the quote's first line (about 36px down),
+                and the short label beside it never runs that far right. The
+                old 128px circle reached 64px down and 85px in, so on this
+                short tile it sat behind the end of a full-width quote. */}
+            <div aria-hidden data-testid="tile-corner-decor" className="absolute top-0 right-0 w-16 h-16 rounded-full bg-white/10 -translate-y-1/2 translate-x-1/2" />
             <p className="text-white/70 text-[11px] font-semibold uppercase tracking-[0.06em] mb-1 relative z-10">Impact</p>
             {/* No org logo + name row here: the hero at the top of this same
                 screen already identifies the org. */}

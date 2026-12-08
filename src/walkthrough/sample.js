@@ -19,6 +19,7 @@ export const WT_MS = {
   adminLookup: 500,
   emailChange: 600,
   faceId: 600,
+  bankPick: 800,      // payment step: the linked bank selects itself
 };
 
 /** Resolves after `ms` - the pause that lets a tap show its spinner. */
