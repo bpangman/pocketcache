@@ -2479,8 +2479,17 @@ function NonprofitSignupFlow({ onBack, showDemo }) {
         </p>
       </div>
 
-      {/* Sheet */}
-      <div ref={sheetRef} className="flex-1 bg-white rounded-t-3xl -mt-4 flex flex-col overflow-y-auto px-5 pt-6 pb-10 space-y-4">
+      {/* Sheet. `relative` is load-bearing: it makes this scrolling box the
+          anchor for the two absolutely positioned inputs inside it (the
+          visually hidden accept checkbox on the license step, the hidden
+          colour picker on the branding step). Without it they were anchored
+          to the app container, so they did not scroll with the sheet: the
+          checkbox stayed parked far below the fold, and ticking it (which
+          focuses it) made the browser drag every clipped box above it up to
+          bring it into view - header gone, a blank gap under the sheet. The
+          donor sign-up scrollers are `relative` too, so their hidden
+          checkboxes already ride with the page. */}
+      <div ref={sheetRef} className="flex-1 bg-white rounded-t-3xl -mt-4 flex flex-col overflow-y-auto relative px-5 pt-6 pb-10 space-y-4">
 
         {step === 'ein' && (
           <form onSubmit={verifyEIN} className="space-y-4">

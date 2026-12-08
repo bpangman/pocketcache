@@ -853,9 +853,14 @@ function CancelSheet({ show, onClose, pendingRoundUps, nonprofit, onDonate, onCo
                 <p className="mb-3 px-1" style={helper}>
                   If you close without donating, this amount is never charged.
                 </p>
-                {/* Custom checkbox: a visually hidden native input inside the label. */}
+                {/* Custom checkbox: a visually hidden native input inside the label.
+                    `relative` on the label is load-bearing: it anchors the hidden
+                    input to its own line, so it scrolls with this sheet. Anchored
+                    to the sheet panel instead, it stayed put while the sheet
+                    scrolled, and on a short screen ticking it (which focuses it)
+                    dragged the whole app up to bring it into view. */}
                 <label
-                  className="flex items-start gap-3 cursor-pointer p-3 mb-3"
+                  className="relative flex items-start gap-3 cursor-pointer p-3 mb-3"
                   style={{
                     minHeight: 44,
                     borderRadius: 'var(--r-md)',
