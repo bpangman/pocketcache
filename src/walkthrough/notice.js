@@ -21,6 +21,7 @@ export const NOTICE_TEXT = {
   download: 'This downloads a copy of your data.',
   file: 'This opens your photos so you can choose a logo.',
   'logo-url': 'This loads your logo from that link.',
+  'org-page': "This opens the nonprofit's public page.",
   other: 'This opens another page.',
 };
 

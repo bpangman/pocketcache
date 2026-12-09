@@ -14,6 +14,9 @@ cp "$ROOT/landing/index.html" "$OUT/index.html"
 for p in how-it-works nonprofits donors start; do mkdir -p "$OUT/$p"; cp "$ROOT/landing/$p/index.html" "$OUT/$p/index.html"; done
 mkdir -p "$OUT/assets"; cp -r "$ROOT/landing/assets/." "$OUT/assets/"
 mkdir -p "$OUT/demo"; cp -r "$DIST/"* "$OUT/demo/"
+node "$ROOT/scripts/make-web-demo-page.mjs" "$DIST/index.html" "$OUT/web-demo/index.html"
+node -e "new (require('vm').Script)(require('fs').readFileSync(process.argv[1],'utf8'),{filename:'gate.js'})" "$ROOT/landing/assets/gate.js"
+if grep -q "PLACEHOLDER" "$ROOT/landing/assets/gate.js"; then echo "WARNING: gate.js still has a door placeholder - local staging only, the deploy refuses this"; fi
 mkdir -p "$OUT/legal/privacy" "$OUT/legal/terms" "$OUT/legal/nonprofit-license"
 cp "$ROOT/legal/privacy/index.html" "$OUT/legal/privacy/index.html"
 cp "$ROOT/legal/terms/index.html" "$OUT/legal/terms/index.html"

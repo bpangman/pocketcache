@@ -44,7 +44,7 @@ import { useAdminAuth } from './adminAuth';
 import { orgSignup, orgConnectStripe, orgConnectStatus, fetchOrgPublicById, currentSessionEmail } from './npApi';
 import { useStepHistory } from './stepHistory';
 import { MONTHLY_FLOOR } from './billing';
-import { WALKTHROUGH, wtWait, wtNotice, WT_MS, WT_EIN, WT_ADMIN_EMAIL, WT_CODE, WT_JOIN_CODE } from '../walkthrough/index.js';
+import { WALKTHROUGH, WT_WEB, wtWait, wtNotice, WT_MS, WT_EIN, WT_ADMIN_EMAIL, WT_CODE, WT_JOIN_CODE } from '../walkthrough/index.js';
 
 // ─── Apple app-listing (iPhone app only - never the web) ──────────────────────
 //
@@ -289,7 +289,7 @@ export function useNpGoLive() {
 
   return useCallback(async function goLive(config) {
     // WALKTHROUGH: go-live adopts the seeded sample dashboard. No second org is
-    // built or saved, no prompt is queued and no alert is sent.
+    // built or saved, no prompt is queued on the phone demo and no alert is sent.
     if (WALKTHROUGH) {
       // The join code typed in the wizard is what "Your page is live" just
       // showed (link, QR, widget), so the dashboard shows the same one.
@@ -305,6 +305,7 @@ export function useNpGoLive() {
       });
       setAdminRole({ orgId: 'bgca', joinCode: shownCode });
       setLastMode('admin');
+      if (WT_WEB) queueAppDownloadPrompt(); // the real web app queues this at go-live (below); the phone demo does not
       setPage('np-dashboard');
       return findOrgByCode(WT_JOIN_CODE);
     }

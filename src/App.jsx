@@ -21,7 +21,7 @@ import { AppDownloadPrompt } from './components/AppDownloadQRModal';
 import { Z, scrim, centered, subscribeSheetOpen, isAnySheetOpen } from './lib/overlay';
 import { safeBottom } from './lib/safeArea';
 import { LaunchSplash } from './components/SplashAnimation';
-import { WALKTHROUGH } from './walkthrough/index.js';
+import { WALKTHROUGH, WT_WEB, WT_HOME, WT_WEB_REFUSED, wtRestart } from './walkthrough/index.js';
 import WalkthroughLabel from './walkthrough/WalkthroughLabel.jsx';
 import WalkthroughScrollHint from './walkthrough/WalkthroughScrollHint.jsx';
 
@@ -81,6 +81,9 @@ const WebAdminSignIn = lazyChunk(() => import('./pages/WebPortalPages').then(m =
 // the iPhone app never fetches it. If it cannot be fetched the exit is still
 // stopped (walkthrough/exitsNet.js); only the sentence is missing.
 const WalkthroughNotice = lazy(() => import('./walkthrough/WalkthroughNotice.jsx').catch(() => ({ default: () => null })));
+// WEB DEMO only (pocketcache.app/web-demo/): the start screen, the thin demo bar and the notice card.
+// Its own chunk, so neither the iPhone app nor the phone demo ever fetches it.
+const WebDemoShell = lazyChunk(() => import('./walkthrough/WebDemoShell.jsx'));
 
 // Warm a chunk the user is about to need, so the hop into it never waits on the
 // network. Fire-and-forget: a failed warm-up is retried for real by lazyChunk.
@@ -186,7 +189,7 @@ function ErrorCard({ surface, chunk, startFresh = false }) {
         </Button>
         {startFresh && (
           <a
-            href={`${import.meta.env.BASE_URL}?reset=1`}
+            href={`${WT_WEB ? WT_HOME : import.meta.env.BASE_URL}?reset=1`}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 8,
               fontSize: 14, fontWeight: 600, color: 'var(--navy-deep)', textDecoration: 'none',
@@ -1053,6 +1056,8 @@ function ThemedApp() {
     const params = new URLSearchParams(window.location.search);
     const adminEntry = params.get('npsignin') === '1' || params.get('npsignup') === '1';
     const t = setTimeout(() => {
+      // WEB DEMO: the start screen's two big cards open these; the phone shell is never shown here.
+      if (WT_WEB) { warm(() => import('./pages/WebOnboarding')); warm(() => import('./pages/nonprofit/NpWebSignup')); return; }
       if (adminEntry) warm(() => import('./pages/nonprofit/NpWebShell'));
       else if (appEntry && !isMobile) warm(() => import('./pages/WebDashboard'));
       else warm(() => import('./components/AppShell'));
@@ -1104,6 +1109,18 @@ function ThemedApp() {
     else resolveOrgByCode(code).then(settle);
     return () => { cancelled = true; if (cleanupTimer) clearTimeout(cleanupTimer); };
   }, []);
+
+  if (WT_WEB) {
+    // The web demo page: the real desktop web pages on sample data, under a thin demo bar.
+    // No DemoShellContext here - the web pages must look as they do in the real web app.
+    return (
+      <ThemeProvider>
+        <LazySurface surface="web">
+          <WebDemoShell renderApp={seed => <WebExperience wtSeed={seed} />} />
+        </LazySurface>
+      </ThemeProvider>
+    );
+  }
 
   if (WALKTHROUGH) {
     // One surface on every entry, the phone-shaped app: in the phone mockup on
@@ -1163,11 +1180,13 @@ function ThemedApp() {
 // account / reactivation page. Every desktop journey is a real webpage. The
 // centered WebPortal column below is now only the router's dead end - see the
 // note on the component for the one state that still leaks into it.
-function WebExperience() {
+function WebExperience({ wtSeed } = {}) {
   const { page, setPage, accountStatus, selectedNonprofit, initialOnboardingStep, returnFromOnboarding, adminRole, setLastMode, toast } = useApp();
   const bioGate = useBiometricGate();
   // Capture the entry context ONCE  -  the pretty-URL rewrite strips the params.
   const [entry, setEntry] = useState(() => {
+    // WEB DEMO: boot.js cleared the address, so the demo start screen says where to open instead.
+    if (WT_WEB) return { code: null, org: null, npsignin: !!wtSeed?.npsignin, npsignup: !!wtSeed?.npsignup, donorIntent: wtSeed?.donorIntent ?? null };
     const params = new URLSearchParams(window.location.search);
     const npstripe = params.get('npstripe');
     // ?npstripe=return|refresh&org=<uuid> is Stripe's hosted-onboarding
@@ -1230,6 +1249,10 @@ function WebExperience() {
   // over to giving mode (goGiving → page 'onboarding') is not dropped back into
   // the signup wizard by a latch that outlived it.
   if (page === 'np-dashboard' && npSignup) setNpSignup(false);
+  // WEB DEMO: "Leave setup" goes back to the demo start only on the visit that opened from the start
+  // screen. Once that org is live, a later reopen behaves like the real ?npsignup=1 page (no exit).
+  const [wtNpFromStart, setWtNpFromStart] = useState(WT_WEB && entry.npsignup);
+  if (wtNpFromStart && page === 'np-dashboard') setWtNpFromStart(false);
   // Admin sign-in is a route, not just a URL: ?npsignin=1 opens it, and so does
   // the "Nonprofit admin? Sign in with your work email" link on the donor join
   // step (the phone gate carries the same link, GateSignInScreen ~912). State,
@@ -1358,7 +1381,7 @@ function WebExperience() {
     return (
       <LazySurface surface="web">
         <NpWebSignup
-          onExit={entry.npsignup ? undefined : () => { setNpSignup(false); returnFromOnboarding(); }}
+          onExit={wtNpFromStart ? wtRestart : entry.npsignup ? undefined : () => { setNpSignup(false); returnFromOnboarding(); }}
         />
       </LazySurface>
     );
@@ -1392,7 +1415,24 @@ function Root({ children }) {
   );
 }
 
+// WEB DEMO only: this browser would not let the demo keep its data in memory, so the demo does not
+// start. No provider, no store, no lazy chunk: nothing is read, written or deleted.
+function WebDemoRefused() {
+  return (
+    <div role="alert" data-testid="wt-web-refused" style={{ minHeight: '100dvh', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: '#0B2A4A', color: '#fff', fontFamily: 'Poppins, system-ui, sans-serif', textAlign: 'center' }}>
+      <div style={{ maxWidth: 420 }}>
+        <h1 style={{ margin: '0 0 10px', fontSize: 22, fontWeight: 700 }}>This browser cannot run the demo</h1>
+        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, opacity: 0.85 }}>
+          The demo keeps everything in memory so nothing is saved. This browser would not allow that, so the
+          demo did not start and nothing was changed. Please open this page in another browser.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  if (WT_WEB_REFUSED) return <WebDemoRefused />;
   const orgPageCode = new URLSearchParams(window.location.search).get('orgpage');
   if (orgPageCode && !WALKTHROUGH) {
     return <Root><LazySurface surface="web"><OrgLandingPage code={orgPageCode} /></LazySurface></Root>;

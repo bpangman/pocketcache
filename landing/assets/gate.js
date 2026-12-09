@@ -1,8 +1,8 @@
 /*
- * Temporary site-wide password wall for pocketcache.app. One wall, TWO DOORS.
+ * Temporary site-wide password wall for pocketcache.app. One wall, THREE DOORS.
  *
  * TO TURN THE WALL OFF: change GATE_ON below from true to false and push to main.
- * That one word turns off both doors.
+ * That one word turns off every door.
  *
  * Every deployed page loads this file synchronously at the top of <head>, so it
  * runs before anything paints. Until this browser has been unlocked it hides the
@@ -12,6 +12,9 @@
  * data-door="demo" mark that only the demo app's own page carries:
  *   - The demo app (/demo/ and /demo/index.html, with any query or fragment)
  *     has its own password, accepted in any capitalisation.
+ *   - The web demo (/web-demo/ and /web-demo/index.html) is a separate page
+ *     with a door of its own: its own salted digest and its own remembered
+ *     key, any capitalisation. Its page carries data-door="web-demo".
  *   - Every other page keeps the site password, typed exactly as given. That
  *     includes the other pages the build copies into /demo/ (pitch.html,
  *     404.html).
@@ -32,7 +35,7 @@
  * script runs.
  */
 (function () {
-  var GATE_ON = true; // set to false to turn the password wall off (both doors)
+  var GATE_ON = true; // set to false to turn the password wall off (every door)
 
   if (!GATE_ON) return;
 
@@ -54,6 +57,16 @@
     anyCase: true
   };
 
+  // The web demo door: the web demo page only (/web-demo/). Same rules as the
+  // demo door, but its own salt, digest and remembered key, so opening the
+  // phone demo never opens the web demo, and the other way round.
+  var WEBDEMO_DOOR = {
+    salt: '8c0f02d78ebc7f21d8c7e1917c259cfa',
+    digest: '51745f11770b068a3a22bb85e784a77e14a0fe1fde8181b4081b34598c25f2c0',
+    key: 'pc-webdemo-access',
+    anyCase: true
+  };
+
   // Only these three exact paths are the demo app (the bare /demo is what some
   // hosts serve before they redirect). Anything else gets the site door,
   // including every other file under /demo/ (but see data-door just below).
@@ -61,6 +74,7 @@
   // they can do is send the demo address back to the site door (opensRealApp).
   function pickDoor(pathname) {
     if (pathname === '/demo' || pathname === '/demo/' || pathname === '/demo/index.html') return DEMO_DOOR;
+    if (pathname === '/web-demo' || pathname === '/web-demo/' || pathname === '/web-demo/index.html') return WEBDEMO_DOOR;
     return SITE_DOOR;
   }
 
@@ -77,8 +91,17 @@
   // page carries this attribute, so every other page keeps the site door.
   try {
     var tag = document.currentScript;
-    if (tag && tag.getAttribute('data-door') === 'demo') door = DEMO_DOOR;
+    var named = tag ? tag.getAttribute('data-door') : null;
+    if (named === 'demo') door = DEMO_DOOR;
+    else if (named === 'web-demo') door = WEBDEMO_DOOR;
   } catch { /* keep the door picked from the path */ }
+
+  // The web demo page says so on its <html> tag (data-pc-page="web-demo").
+  // src/walkthrough/switch.js reads the SAME mark, the same way (an error
+  // counts as "not the web demo page"). On that page live mode does not
+  // exist: switch.js never looks at ?live= or the remembered key there.
+  var webDemoPage = false;
+  try { webDemoPage = document.documentElement.getAttribute('data-pc-page') === 'web-demo'; } catch { webDemoPage = false; }
 
   // The demo door opens the sample demo and nothing else. The same address can
   // also run the REAL web app: "live mode" (?live=1 on the address, or the
@@ -105,6 +128,8 @@
       var handlers = (wk !== undefined && wk !== null) ? wk.messageHandlers : undefined;
       if (handlers !== undefined && handlers !== null && handlers.bridge) return true;
     } catch { return true; }
+    // The web demo page has no live mode (see webDemoPage above).
+    if (webDemoPage) return false;
     // detectLive: the address wins over the remembered key; ?live=0 is the demo.
     var p = null;
     try { p = new URLSearchParams(window.location.search).get('live'); } catch { /* no param */ }
@@ -114,7 +139,7 @@
     // browser's own storage. Unreadable storage cannot hold live mode.
     try { return window.localStorage.getItem('pc-live-mode') === '1'; } catch { return false; }
   }
-  if (door === DEMO_DOOR && opensRealApp()) door = SITE_DOOR;
+  if (door !== SITE_DOOR && opensRealApp()) door = SITE_DOOR;
 
   var SALT = door.salt;
   var DIGEST = door.digest;
@@ -125,8 +150,8 @@
   // run. The demo app later swaps them for in-memory ones (its "nothing is
   // saved" rule, src/walkthrough/storageOverlay.js) while this door can still
   // be on screen. The unlock must reach the real store even then, or the reload
-  // after a correct password would ask again. That file also lists both door
-  // keys as allowed through, so either safeguard is enough on its own.
+  // after a correct password would ask again. That file also lists every door
+  // key as allowed through, so either safeguard is enough on its own.
   var nativeGet = null;
   var nativeSet = null;
   try {

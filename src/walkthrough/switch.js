@@ -92,5 +92,22 @@ function detectLive() {
   catch { return false; } // storage unreadable = cannot be live = walkthrough
 }
 
-export const LIVE = !NATIVE && detectLive();
+// The web demo page (/web-demo/) says so on its <html> tag. landing/assets/gate.js reads the SAME mark.
+// Any doubt = not the web demo page.
+function detectWebDemoPage() {
+  try { return w.document.documentElement.getAttribute('data-pc-page') === 'web-demo'; }
+  catch { return false; }
+}
+const WEB_DEMO_PAGE = !NATIVE && detectWebDemoPage();
+
+// On the web demo page live mode does not exist: detectLive() is not even called there,
+// so ?live=1 is neither obeyed nor remembered.
+export const LIVE = !NATIVE && !WEB_DEMO_PAGE && detectLive();
 export const WALKTHROUGH = !NATIVE && !LIVE;
+/** The web demo page: the walkthrough, showing the desktop web pages. */
+export const WT_WEB = WALKTHROUGH && WEB_DEMO_PAGE;
+
+/** The address this demo resets to and treats as "this page". /demo/ everywhere except the web demo page.
+ *  A FIXED string on purpose: whatever spelling the page was opened with (/web-demo, /web-demo/index.html),
+ *  boot rewrites the bar to this one clean address and the exits net pins this one path as home. */
+export const WT_HOME = WT_WEB ? '/web-demo/' : import.meta.env.BASE_URL;

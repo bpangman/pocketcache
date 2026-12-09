@@ -19,7 +19,7 @@ import { NpPage, NpBlock, useNpLayout } from '../NpLayout';
 import { useNpDemoData, serverOrgIdFor } from '../useNpAdminActions';
 import gmLogoUrl from '../../../assets/gm-logo.svg';
 import { copyText } from '../../../lib/clipboard';
-import { WALKTHROUGH } from '../../../walkthrough/index.js';
+import { WALKTHROUGH, WT_WEB } from '../../../walkthrough/index.js';
 
 // WALKTHROUGH (the web demo): the sample program's headline figures ("2,512"
 // and "$23,400.00" side by side, "$27,882.60" last month) are wider than the
@@ -28,9 +28,10 @@ import { WALKTHROUGH } from '../../../walkthrough/index.js';
 // serves every device; the sizes below leave room for the web font too. A stat
 // value keeps its 20px line, so the three tiles' labels stay level.
 // Everywhere else these are null and the figures keep the sizes they have today.
-const WT_HERO_FIGURE = WALKTHROUGH ? { fontSize: 26, lineHeight: 1 } : null;
+const WT_PHONE = WALKTHROUGH && !WT_WEB; // the shrinks below are for the 390px phone demo only
+const WT_HERO_FIGURE = WT_PHONE ? { fontSize: 26, lineHeight: 1 } : null;
 const wtStatValue = (value) => {
-  if (!WALKTHROUGH) return null;
+  if (!WT_PHONE) return null;
   const chars = String(value).length;
   if (chars >= 10) return { fontSize: 12, lineHeight: '20px' };
   return chars >= 9 ? { fontSize: 15, lineHeight: '20px' } : null;

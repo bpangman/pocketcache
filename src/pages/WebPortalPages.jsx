@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../store/AppContext';
-import { useNp } from '../store/NpContext';
+import { useNp, DEFAULT_NP_ORG } from '../store/NpContext';
+import { WT_WEB, WT_ADMIN_EMAIL, WT_CODE, WT_JOIN_CODE, wtNotice } from '../walkthrough/index.js';
 import { useTheme } from '../store/ThemeContext';
 import { loadKey, saveKey } from '../store/identityStore';
 import { resolveOrgByCode, getCustomOrg, isOrgPending, ORG_PENDING_MESSAGE } from '../store/orgStore';
@@ -330,12 +331,12 @@ function WebToast({ message, onClose }) {
 // (org-admin-lookup) - see src/lib/adminAuth.js and src/lib/npApi.js.
 export function WebAdminSignIn() {
   const { setAdminRole, setLastMode, setPage } = useApp();
-  const { adoptServerOrg } = useNp();
+  const { adoptServerOrg, setNpOrg } = useNp();
   const auth = useAdminAuth();
-  const [email, setEmail] = useState(getRememberedAdminEmail);
+  const [email, setEmail] = useState(WT_WEB ? WT_ADMIN_EMAIL : getRememberedAdminEmail);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
-  const [codeInput, setCodeInput] = useState('');
+  const [codeInput, setCodeInput] = useState(WT_WEB ? WT_CODE : '');
   const [codeError, setCodeError] = useState(null);
   const [resolving, setResolving] = useState(false);
   const remembered = !!getRememberedAdminEmail();
@@ -345,7 +346,7 @@ export function WebAdminSignIn() {
     const result = await auth.sendCode(email);
     if (!result.ok) { setError(result.error); return; }
     setError(null);
-    setCodeInput('');
+    setCodeInput(WT_WEB ? WT_CODE : '');
     setCodeError(null);
     setSent(true);
   }
@@ -361,6 +362,15 @@ export function WebAdminSignIn() {
     const verified = await auth.verifyCode(email, codeInput.trim());
     if (!verified.ok) { setCodeError(verified.error); return; }
     setCodeError(null);
+    // WEB DEMO: every admin sign-in opens the seeded sample dashboard under the address that was
+    // typed (same as the phone demo, Onboarding.jsx:3322-3330). No server org is mirrored here.
+    if (WT_WEB) {
+      setNpOrg({ ...DEFAULT_NP_ORG, adminEmail: verified.email });
+      setAdminRole({ orgId: 'bgca', joinCode: WT_JOIN_CODE });
+      setLastMode('admin');
+      setPage('np-dashboard');
+      return;
+    }
     setResolving(true);
     const lookup = await orgAdminLookup(verified.email);
     setResolving(false);
@@ -421,7 +431,7 @@ export function WebAdminSignIn() {
               <ActionButton disabled={codeInput.length !== 6 || auth.verifying || resolving} onClick={verify}>{auth.verifying || resolving ? 'Signing in…' : 'Sign in →'}</ActionButton>
               <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
                 <button type="button" onClick={send} style={textLink}>Resend code</button>
-                <button type="button" onClick={() => { setSent(false); setCodeInput(''); setCodeError(null); }} style={textLink}>Change email</button>
+                <button type="button" onClick={() => { setSent(false); setCodeInput(WT_WEB ? WT_CODE : ''); setCodeError(null); }} style={textLink}>Change email</button>
               </div>
             </form>
           )}
@@ -470,7 +480,7 @@ export function GiveExtraModal({ show, onClose }) {
 
   const npShort = selectedNonprofit?.shortName ?? 'your nonprofit';
   const amount = custom ? parseFloat(custom) : selected;
-  const valid = amount > 0 && !isNaN(amount);
+  const valid = amount > 0 && !isNaN(amount) && (!WT_WEB || Math.round(amount * 100) > 0);
   const isLarge = valid && amount >= LARGE_DONATION_THRESHOLD;
   const processingFee = valid ? processingCoverFor(amount) : 0;
   const total = valid ? parseFloat((amount + (coverProcessing ? processingFee : 0)).toFixed(2)) : 0;
@@ -559,12 +569,12 @@ export function GiveExtraModal({ show, onClose }) {
           {/* A real pledge stores just the gift amount and joins the next monthly
               charge, so one honest sentence. The demo keeps its itemized table,
               with the same "next monthly charge" total - never "Total today". */}
-          {valid && !demoActive && (
+          {valid && (WT_WEB || !demoActive) && (
             <p style={{ margin: '0 0 14px', fontSize: 13, color: INK.subtle, lineHeight: 1.6 }}>
               Your ${fmtMoney(amount)} gift joins your next monthly round-up charge - nothing is charged today.
             </p>
           )}
-          {valid && demoActive && (
+          {valid && demoActive && !WT_WEB && (
             <div style={{ borderTop: '1px solid var(--line)', borderBottom: '1px solid var(--line)', padding: '10px 0', marginBottom: 14, fontSize: 15 }} data-testid="web-give-extra-table">
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
                 <span style={{ color: INK.secondary }}>Gift to {npShort}</span>
@@ -595,7 +605,7 @@ export function GiveExtraModal({ show, onClose }) {
             </p>
           </div>
           <p style={{ margin: '0 0 14px', fontSize: 13, color: INK.subtle, lineHeight: 1.6 }} data-testid="web-give-extra-review-note">
-            {demoActive
+            {demoActive && !WT_WEB
               ? `Adds $${fmtMoney(total)} to your next monthly charge on the ${ord(CHARGE_DAY)}: your $${fmtMoney(amount)} gift${coverProcessing ? ` plus about $${fmtMoney(processingFee)} processing cover (goes to ${npShort})` : ''}. Demo - no real charge is made.`
               : `Your $${fmtMoney(amount)} gift joins your next monthly round-up charge - it will be billed with your round-ups on the ${ord(CHARGE_DAY)}, not today.`}
           </p>
@@ -1347,7 +1357,7 @@ export function WebMyCause() {
 // first-month $1 fee waiver that does not exist in billing or on the server;
 // both are gone (business model, 2026-11-07).
 export function WebShare() {
-  const { selectedNonprofit, totalDonated, hasAccount } = useApp();
+  const { selectedNonprofit, totalDonated, hasAccount, demoActive } = useApp();
   const brand = useTheme();
   const [copied, setCopied] = useState(false);
   const np = selectedNonprofit;
@@ -1385,7 +1395,8 @@ export function WebShare() {
                 with no charge history yet reads the same honest "first
                 month" framing the dashboards use, with no streak badge; demo
                 mode keeps the streak, clearly labeled. */}
-            {hasAccount ? (
+            {/* WEB DEMO: the sample account has six months of history, so it keeps the streak too. */}
+            {hasAccount && !(WT_WEB && demoActive) ? (
               <p style={{ margin: '12px 0 0', fontSize: 14, opacity: 0.75 }}>{FIRST_MONTH_LABEL}</p>
             ) : (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 12, background: 'rgba(255,255,255,0.18)', borderRadius: 999, padding: '4px 12px', fontSize: 14, fontWeight: 600 }}>
@@ -1407,11 +1418,11 @@ export function WebShare() {
             <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: NAVY, wordBreak: 'break-all' }} data-testid="web-share-url">{displayUrl}</p>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginTop: 14 }}>
               <ActionButton tone="quiet" onClick={() => copy(`${shareText}\n${shareUrl}`, setCopied)}>{copied ? '✓ Copied' : 'Copy link'}</ActionButton>
-              <ActionButton tone="quiet" onClick={() => navigator.share?.({ title: brand.appName, text: shareText, url: shareUrl })}>Share via…</ActionButton>
+              <ActionButton tone="quiet" onClick={() => (WT_WEB ? wtNotice('share') : navigator.share?.({ title: brand.appName, text: shareText, url: shareUrl }))}>Share via…</ActionButton>
               {/* location.href, not window.open - see the note on Settings'
                   support row: a mailto: through window.open does nothing at all
                   inside the iOS WebView. */}
-              <ActionButton tone="quiet" onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent(`Join me on ${brand.appName}`)}&body=${encodeURIComponent(shareText + '\n' + shareUrl)}`; }}>Email</ActionButton>
+              <ActionButton tone="quiet" onClick={() => { if (WT_WEB) { wtNotice('email'); return; } window.location.href = `mailto:?subject=${encodeURIComponent(`Join me on ${brand.appName}`)}&body=${encodeURIComponent(shareText + '\n' + shareUrl)}`; }}>Email</ActionButton>
             </div>
           </SectionCard>
         </div>
@@ -1786,11 +1797,13 @@ export function WebSettings() {
             <div style={HAIRLINE} />
             <Row label="Change email address" sub={`Sign in with a different email · ${hasAccount?.email ?? DEMO_USER.email}`} onPress={() => setModal('changeEmail')}
               right={<Chevron />} />
+            {!WT_WEB && (<>
             <div style={HAIRLINE} />
             {/* Demo mode: wired to the AppContext demoMode contract (setDemoMode).
                 Optional-chained so it stays a safe no-op until that contract merges. */}
             <Row label="Demo mode" sub="Show sample numbers for demos. Your real account data is untouched. Shaking the phone also toggles it."
               right={<WebToggle value={!!demoMode} onChange={v => setDemoMode?.(v)} label="Demo mode" />} />
+            </>)}
           </SectionCard>
 
           {/* Terms and Privacy are in the global portal footer on every view, so the
@@ -1802,7 +1815,7 @@ export function WebSettings() {
               the OS and works on desktop browsers and in the WebView alike. */}
           <SectionCard label="Help & support">
             <Row label="Contact support" sub="support@pocketcache.app · we reply within 2 business days"
-              onPress={() => { window.location.href = 'mailto:support@pocketcache.app'; }} right={<ExternalLink size={16} aria-hidden="true" style={{ color: INK.muted, flexShrink: 0 }} />} />
+              onPress={() => { if (WT_WEB) { wtNotice('email'); return; } window.location.href = 'mailto:support@pocketcache.app'; }} right={<ExternalLink size={16} aria-hidden="true" style={{ color: INK.muted, flexShrink: 0 }} />} />
           </SectionCard>
 
           {/* Account, NOT a subscription - PocketCache is an account, not a
@@ -1861,7 +1874,7 @@ export function WebSettings() {
         pendingRoundUps={pendingRoundUps} feeMonths={feeMonths} nonprofit={np}
         monthlyCap={monthlyCap} chargeAdjustment={chargeAdjustment}
         realAcct={realAcct} demoActive={demoActive}
-        onDonate={boostDonation}
+        onDonate={WT_WEB ? undefined : boostDonation}
         onCancelled={async ({ final }) => {
           const res = await cancelAccount({ final });
           return res?.ok === true;
@@ -1982,7 +1995,7 @@ function TrackCardModal({ show, onClose, current, onConnected, showDemo = false 
           <PlaidBankConnect variant="web" onConnected={card => setConnected(card)} />
           {/* Demo-only shortcut, labelled as such: a typed-in number is kept as a
               last4 for the demo and never reads real purchases. */}
-          {showDemo && (
+          {showDemo && !WT_WEB && (
             <button
               type="button"
               onClick={() => setShowManualForm(true)}
@@ -2259,6 +2272,7 @@ function PrivacyModal({ show, onClose, prefs, updatePref, adminOrgName, onDelete
   // shape now comes from WebSettings.buildExportData; nothing here touches
   // localStorage at all.
   function downloadData() {
+    if (WT_WEB) { wtNotice('download'); return; } // nothing is saved in the demo, so no "downloading" toast either
     try {
       const data = buildExportData ? buildExportData() : {};
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

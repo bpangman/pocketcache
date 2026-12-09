@@ -312,6 +312,77 @@ body {
   }
 }
 
+/* WEB DEMO only (pocketcache.app/web-demo/). src/walkthrough/WebDemoShell.jsx puts these classes on
+   its own elements; nothing else in the app carries them, so they are inert everywhere else. */
+.pc-wt-web { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #0B2A4A; }
+.pc-wt-web-bar {
+  flex: 0 0 40px; height: 40px; box-sizing: border-box; display: flex; align-items: center;
+  justify-content: center; gap: 16px; padding: 0 16px; background: #0B2A4A;
+}
+.pc-wt-web-back {
+  font: inherit; font-size: 12px; font-weight: 600; color: #fff; background: transparent; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.45); border-radius: 999px; padding: 5px 14px; white-space: nowrap;
+}
+.pc-wt-web-back:hover { background: rgba(255,255,255,0.12); }
+.pc-wt-web-page { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; }
+/* The real pages are "at least one window tall". Here the window is 40px shorter. */
+.pc-wt-web-page div[style*="min-height: 100dvh"] { min-height: calc(100dvh - 40px) !important; }
+.pc-wt-web-notice {
+  position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(15,23,42,0.45);
+}
+.pc-wt-web-notice-card {
+  width: 100%; max-width: 420px; box-sizing: border-box; background: #fff; border-radius: 16px;
+  padding: 24px; box-shadow: 0 20px 50px rgba(15,23,42,0.30); text-align: left;
+}
+.pc-wt-web-notice-title { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #0f172a; }
+.pc-wt-web-notice-text { margin: 0 0 20px; font-size: 15px; line-height: 1.55; color: #475569; }
+.pc-wt-web-notice-ok {
+  font: inherit; font-size: 15px; font-weight: 700; color: #fff; background: #003865; border: 0;
+  border-radius: 999px; padding: 11px 26px; cursor: pointer;
+}
+/* The web demo's start screen (src/walkthrough/WebDemoStart.jsx). */
+.pc-wt-web-start {
+  min-height: 100%; box-sizing: border-box; padding: 48px 24px 40px; background: #0B2A4A; color: #fff;
+}
+.pc-wt-web-start-col { max-width: 880px; margin: 0 auto; }
+.pc-wt-web-start-title { margin: 18px 0 10px; font-size: 28px; font-weight: 700; line-height: 1.2; color: #fff; }
+.pc-wt-web-start-lede { margin: 0 0 28px; max-width: 620px; font-size: 16px; line-height: 1.6; color: rgba(255,255,255,0.85); }
+.pc-wt-web-start-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.pc-wt-web-start-card {
+  font: inherit; display: flex; flex-direction: column; gap: 8px; text-align: left; cursor: pointer;
+  background: #fff; color: #0f172a; border: 0; border-radius: 16px; padding: 28px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.18); transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.pc-wt-web-start-card:hover { transform: translateY(-2px); box-shadow: 0 14px 36px rgba(0,0,0,0.26); }
+.pc-wt-web-start-card-title { font-size: 20px; font-weight: 700; line-height: 1.25; }
+.pc-wt-web-start-card-sub { font-size: 14px; line-height: 1.55; color: #475569; }
+.pc-wt-web-start-label {
+  margin: 32px 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  opacity: 0.7;
+}
+.pc-wt-web-start-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.pc-wt-web-start-jump {
+  font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: transparent; cursor: pointer;
+  border: 1px solid #fff; border-radius: 999px; padding: 10px 18px;
+}
+.pc-wt-web-start-jump:hover { background: rgba(255,255,255,0.12); }
+.pc-wt-web-start-links { margin-top: 22px; gap: 22px; }
+.pc-wt-web-start-link {
+  font: inherit; font-size: 14px; color: #fff; background: transparent; border: 0; padding: 0;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.pc-wt-web-start-foot { margin: 28px 0 0; max-width: 620px; font-size: 13px; line-height: 1.6; opacity: 0.7; }
+.pc-wt-web-start-foot + .pc-wt-web-start-foot { margin-top: 10px; }
+.pc-wt-web-start-card:focus-visible,
+.pc-wt-web-start-jump:focus-visible,
+.pc-wt-web-start-link:focus-visible,
+.pc-wt-web-back:focus-visible { outline: 2px solid #5EEAD4; outline-offset: 2px; }
+@media (max-width: 699px) {
+  .pc-wt-web-start { padding: 32px 16px 32px; }
+  .pc-wt-web-start-cards { grid-template-columns: 1fr; }
+}
+
 /* Gradient text - follows the active brand color */
 .gradient-text {
   background: linear-gradient(135deg, var(--brand-primary, #FBBF24), var(--brand-secondary, #0D9488));

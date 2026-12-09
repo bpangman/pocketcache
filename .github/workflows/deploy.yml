@@ -27,6 +27,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check the password wall file
+        run: |
+          # gate.js guards every page of the site. A file that does not parse hides nothing, and a
+          # door left unfilled is not a door: neither may ship.
+          node -e "new (require('vm').Script)(require('fs').readFileSync('landing/assets/gate.js','utf8'),{filename:'gate.js'})"
+          if grep -q "PLACEHOLDER" landing/assets/gate.js; then echo "landing/assets/gate.js still has a door placeholder"; exit 1; fi
+
       - name: Build
         run: npm run build
 
@@ -51,6 +58,9 @@ jobs:
           # React prototype app at /demo/
           mkdir -p dist-pages/demo
           cp -r dist/* dist-pages/demo/
+          # Web demo page at /web-demo/ - same bundle as /demo/, its own entry page and door.
+          # This stops the deploy if the <html> tag or the wall tag in index.html changes shape.
+          node scripts/make-web-demo-page.mjs dist/index.html dist-pages/web-demo/index.html
 
           # Legal pages
           mkdir -p dist-pages/legal/privacy dist-pages/legal/terms

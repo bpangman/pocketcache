@@ -46,6 +46,9 @@ import Button from '../components/ui/Button';
 // module so the two surfaces cannot drift out of sync on which step means
 // what. See src/lib/donorDraft.js for the full rationale.
 import { loadDonorDraft, saveDonorDraft, clearDonorDraft, DEEP_LINK_MAP } from '../lib/donorDraft';
+// WEB DEMO (/web-demo/): sample prefills and two hidden demo-only controls.
+// WT_WEB is false everywhere else, so every guard below is inert there.
+import { WT_WEB, WT_DONOR, WT_JOIN_CODE } from '../walkthrough/index.js';
 
 // ─── Web-native account creation ─────────────────────────────────────────────
 // The signup journey as a real webpage. Left rail carries the pitch + step
@@ -385,16 +388,16 @@ export default function WebOnboarding({ entryOrg, entryCode, entryIntent, onAdmi
   // Join step. A join link whose code this device cannot resolve prefills the
   // input and explains itself rather than failing silently  -  same behaviour as
   // the phone gate (Onboarding.jsx OrgGateScreen ~216).
-  const [code, setCode] = useState(() => draft?.code ?? (entryCode && !findOrgByCode(entryCode) ? entryCode.toUpperCase() : ''));
+  const [code, setCode] = useState(() => draft?.code ?? (WT_WEB ? WT_JOIN_CODE : (entryCode && !findOrgByCode(entryCode) ? entryCode.toUpperCase() : '')));
   const [codeError, setCodeError] = useState(() => (
     entryCode && !findOrgByCode(entryCode) ? 'Code not found. Ask your nonprofit for their PocketCache code.' : null
   ));
   // Sign-in step
   const [ssoChosen, setSsoChosen] = useState(null);
-  const [signInEmail, setSignInEmail] = useState('');
+  const [signInEmail, setSignInEmail] = useState(WT_WEB ? WT_DONOR.email : '');
   const [signInEmailError, setSignInEmailError] = useState(null);
   // Account step
-  const [selectedState, setSelectedState] = useState(() => draft?.selectedState ?? '');
+  const [selectedState, setSelectedState] = useState(() => draft?.selectedState ?? (WT_WEB ? WT_DONOR.state : ''));
   const [agreedTerms, setAgreedTerms] = useState(() => draft?.agreedTerms ?? false);
   const [commsOptin, setCommsOptin] = useState(() => draft?.commsOptin ?? true);
   const [chosen, setChosen] = useState(null);
@@ -404,7 +407,7 @@ export default function WebOnboarding({ entryOrg, entryCode, entryIntent, onAdmi
   // Deliberately NOT draft-restored: a code mid-verification is single-use and
   // short-lived, so a remount here always re-shows a clean "send code" form.
   const donorAuth = useDonorAuth({ resumeKey: 'web' });
-  const [emailInput, setEmailInput] = useState('');
+  const [emailInput, setEmailInput] = useState(WT_WEB ? WT_DONOR.email : '');
   const [emailInputError, setEmailInputError] = useState(null);
   // Bumped when the donor taps "Email me a code" while it is disabled, so the
   // hint under it turns amber instead of the tap doing visibly nothing.
@@ -430,7 +433,7 @@ export default function WebOnboarding({ entryOrg, entryCode, entryIntent, onAdmi
   const [applePayOk] = useState(webApplePayAvailable);
   // "What should we call you?" (item 7c) - asked on the account step, folded
   // into the verified identity so every greeting uses it.
-  const [displayName, setDisplayName] = useState(() => draft?.displayName ?? '');
+  const [displayName, setDisplayName] = useState(() => draft?.displayName ?? (WT_WEB ? WT_DONOR.name : ''));
   // Visible failure channel for the review step's confirm (item 5): any
   // reason "Start giving" cannot finish shows here - never a silent no-op.
   const [confirmError, setConfirmError] = useState(null);
@@ -569,6 +572,8 @@ export default function WebOnboarding({ entryOrg, entryCode, entryIntent, onAdmi
   // no binding for. (AppContext's profile-sync effect is the backstop for
   // paths that do not come through here.)
   async function bindFromServer() {
+    // WEB DEMO: no server to ask, so a sign-in with no nonprofit on this page joins the sample one (as the phone demo does, Onboarding.jsx:3353).
+    if (WT_WEB) { const np = findOrgByCode(WT_JOIN_CODE); setSelectedNonprofit(np); return np; }
     const me = await fetchRoundupsMe();
     const serverCode = me?.profile?.org_join_code;
     if (!serverCode) return null;
@@ -1055,7 +1060,7 @@ export default function WebOnboarding({ entryOrg, entryCode, entryIntent, onAdmi
                   )}
                   {/* Demo-only shortcut so prospects can see the admin side
                       without creating an org - demo surfaces only. */}
-                  {showDemo && (
+                  {showDemo && !WT_WEB && (
                     <button
                       type="button"
                       onClick={previewAdminDashboard}
@@ -1289,7 +1294,7 @@ export default function WebOnboarding({ entryOrg, entryCode, entryIntent, onAdmi
                           the app has (item 10a). Demo surfaces only: nothing
                           is encrypted or sent anywhere, only the last 4 digits
                           are kept, so a real donor never sees it. */}
-                      {showDemo && (
+                      {showDemo && !WT_WEB && (
                         <button
                           type="button"
                           onClick={() => setManualEntry(true)}

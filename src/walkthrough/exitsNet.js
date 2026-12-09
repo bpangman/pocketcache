@@ -17,6 +17,7 @@
 // own try/catch so one failure cannot stop the next.
 
 import { wtNotice, noticeKindForUrl } from './notice.js';
+import { WT_HOME, WT_WEB } from './switch.js';
 
 /**
  * Install the net. Returns the items that could not be installed, as
@@ -27,7 +28,7 @@ export function installExitsNet() {
   const each = (item, fn) => {
     try { fn(); } catch (err) { failed.push({ item, message: String(err?.message ?? err) }); }
   };
-  const base = import.meta.env.BASE_URL;
+  const base = WT_HOME;
   const closest = (node, selector) => (typeof node?.closest === 'function' ? node.closest(selector) : null);
   // A rejection that reads like the visitor dismissing the system prompt.
   const refusal = name => {
@@ -51,7 +52,13 @@ export function installExitsNet() {
     const href = a.getAttribute('href') || '';
     return href.startsWith('#') || isHome(href);
   };
-  const kindForLink = a => (a.hasAttribute('download') ? 'download' : noticeKindForUrl(a.getAttribute('href')));
+  const kindForLink = a => {
+    if (a.hasAttribute('download')) return 'download';
+    const href = a.getAttribute('href');
+    // WEB DEMO: the "About / Visit {org} page" links go to the nonprofit's public page.
+    if (WT_WEB && /[?&]orgpage=/.test(href || '')) return 'org-page';
+    return noticeKindForUrl(href);
+  };
 
   each('click', () => {
     const onClick = e => {

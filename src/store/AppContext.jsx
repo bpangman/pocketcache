@@ -9,7 +9,7 @@ import { DEMO_DATASET } from '../lib/donorContent';
 import { buildIdentity, greetingNameFor } from '../lib/donorAuth';
 import { fmtFreshness } from '../lib/format';
 import { getSupabase } from '../lib/supa';
-import { WALKTHROUGH, wtRestart, WT_CARDS, WT_TRACKED_CARD, WT_PAYMENT_METHOD } from '../walkthrough/index.js';
+import { WALKTHROUGH, WT_WEB, wtRestart, WT_CARDS, WT_TRACKED_CARD, WT_PAYMENT_METHOD } from '../walkthrough/index.js';
 import { walkthroughDataset } from '../walkthrough/donorData.js';
 
 // Donor-scoped keys — cleared on donor-account deletion; identity/admin keys survive.
@@ -1055,7 +1055,7 @@ export function AppProvider({ children }) {
   // once donor-close confirmed it, so the "nothing further is charged" copy
   // is true when it shows.
   async function cancelAccount({ final = 'waive' } = {}) {
-    if (WALKTHROUGH) { wtRestart(); return { ok: true, local: true }; } // lands on the fork, everything reset
+    if (WALKTHROUGH && !WT_WEB) { wtRestart(); return { ok: true, local: true }; } // phone demo: lands on the fork. Web demo: falls through to the real local path below and shows the closed-account page
     const real = isRealAccount;
     if (real) {
       const res = await closeDonorAccount({ action: 'cancel', final });

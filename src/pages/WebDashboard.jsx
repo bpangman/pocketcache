@@ -3,6 +3,8 @@ import { Building2, Calendar, Heart, X } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import { useTheme } from '../store/ThemeContext';
 import { useNp } from '../store/NpContext';
+import { WT_WEB } from '../walkthrough/index.js';
+import { wtTaxYear } from '../walkthrough/donorData.js';
 import { loadKey, saveKey } from '../store/identityStore';
 import { DEMO_USER, FIRST_MONTH_LABEL } from '../data/derived';
 import { fmtMoney, fmtCount } from '../lib/format';
@@ -429,6 +431,10 @@ function MilestoneToast({ milestone, onClose }) {
   );
 }
 
+// WEB DEMO: a Give Extra gift is a row in the sample activity list but it is not a purchase, so it is
+// left out of purchase counts (the phone demo's rule, Activity.jsx:78). Off the web demo: the same array.
+const wtPurchases = rows => (WT_WEB ? rows.filter(r => !r.gift) : rows);
+
 // ─── Activity table (the Activity view's ledger) ─────────────────────────────
 // Overview used to render a 7-row copy of this table with the caption
 // "Purchases on your tracked card…". Activity owns transactions and Settings owns
@@ -454,7 +460,7 @@ function ActivityTable({ rows }) {
               <td style={{ ...cell, color: INK.primary, fontWeight: 600 }}>{t.merchant}</td>
               <td style={{ ...cell, color: INK.secondary }}>{t.category}</td>
               {/* Debits stay slate; the round-up is the positive amount, so green. */}
-              <td style={{ ...cell, color: INK.subtle, textAlign: 'right', ...NUMS }}>${fmtMoney(t.amount)}</td>
+              <td style={{ ...cell, color: INK.subtle, textAlign: 'right', ...NUMS }}>{WT_WEB && t.gift ? '' : <>${fmtMoney(t.amount)}</>}</td>
               <td style={{ ...cell, color: 'var(--green)', fontWeight: 700, textAlign: 'right', ...NUMS }}>+${fmtMoney(t.roundUp)}</td>
             </tr>
           ))}
@@ -567,7 +573,7 @@ function ActivityLinkCard({ onOpen, demoActive, realCount = 0, realLifetimeCount
           purchasing - item 12); the estimates are demo-dataset-only. */}
       <div style={{ display: 'flex', gap: 32, marginTop: 12 }}>
         <div>
-          <p style={figure}>{demoActive ? fmtCount(demoData.transactions.length) : fmtCount(realCount)}</p>
+          <p style={figure}>{demoActive ? fmtCount(wtPurchases(demoData.transactions).length) : fmtCount(realCount)}</p>
           <p style={cap}>This cycle</p>
         </div>
         {showLifetime && (
@@ -610,7 +616,7 @@ function EstimateCard({
   const lockedCharges = !!locked && !isBelowFloor(locked.total);
   // What the Adjust button can act on: the locked amount in the review window,
   // the accruing total otherwise. Under the floor there is nothing to adjust.
-  const canAdjust = !skipped && !noBank && (lockedMode ? lockedCharges : !rollingOver);
+  const canAdjust = !skipped && !noBank && (lockedMode ? (lockedCharges && !WT_WEB) : !rollingOver);
   const title = skipped
     ? 'Next charge · skipped this month'
     : cycle.firstPartial
@@ -865,10 +871,15 @@ function ActivityView({ pending, history, org, multiplier, onSettings, hasRealBa
   // Tax-year summary: honest zeros for a real account - it has ZERO completed
   // months of charge history. The demo dataset's totals only appear while
   // demoActive (item 12), against the ACTIVE demo level's series (item 8b).
-  const taxYear = new Date().getFullYear();
-  const tax = demoActive
+  const taxYear = WT_WEB ? wtTaxYear(demoData.monthlyData) : new Date().getFullYear();
+  const taxBase = demoActive
     ? taxYearSummary(pending, taxYear, demoData.monthlyData)
     : { donated: 0, months: 0, feeMonths: 0 };
+  // WEB DEMO: the Total donated tile counts a Give Extra gift the moment it is made, so this card does
+  // too when the gift falls in the card's year (gifts are dated today, the month in progress).
+  const wtGiftTotal = WT_WEB ? demoData.transactions.reduce((s, t) => s + (t.gift ? t.roundUp : 0), 0) : 0;
+  const wtGiftInCard = wtGiftTotal > 0 && demoData.monthlyData[demoData.monthlyData.length - 1].year === taxYear;
+  const tax = wtGiftInCard ? { ...taxBase, donated: parseFloat((taxBase.donated + wtGiftTotal).toFixed(2)) } : taxBase;
   const taxMonthsLabel = tax.months === 1 ? '1 completed month' : `${tax.months} completed months`;
   const npShort = org?.shortName ?? org?.name ?? 'your nonprofit';
 
@@ -890,7 +901,7 @@ function ActivityView({ pending, history, org, multiplier, onSettings, hasRealBa
   // BASE (pre-multiplier) figures for the month summary pill below - same
   // "raw round-ups, multiplier shown separately" semantics the demo pill
   // already used, fed from whichever dataset is actually showing.
-  const monthTxnCount = activityRows.length;
+  const monthTxnCount = wtPurchases(activityRows).length;
   const monthBaseAmount = demoActive
     ? demoData.currentMonthPending
     : realRows.reduce((sum, r) => sum + r.roundUp, 0);
@@ -1337,7 +1348,7 @@ export default function WebDashboard() {
                   <p style={{ margin: 0, fontWeight: 800, fontSize: 16, color: INK.primary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {brand.appName ?? `${npShort} Round-Up`}
                     {/* The subtle demo marker (Settings toggle / phone shake). */}
-                    {demoMode && (
+                    {demoMode && !WT_WEB && (
                       <span data-testid="web-demo-mode-pill" style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--warning)', background: 'var(--warning-50)', border: '1px solid #fde68a', borderRadius: RADIUS.pill, padding: '2px 8px', verticalAlign: 'middle' }}>
                         Demo
                       </span>
@@ -1348,7 +1359,7 @@ export default function WebDashboard() {
               ) : (
                 <>
                   <PocketCacheWordmark size={24} />
-                  {demoMode && (
+                  {demoMode && !WT_WEB && (
                     <span data-testid="web-demo-mode-pill" style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--warning)', background: 'var(--warning-50)', border: '1px solid #fde68a', borderRadius: RADIUS.pill, padding: '2px 8px', verticalAlign: 'middle' }}>
                       Demo
                     </span>

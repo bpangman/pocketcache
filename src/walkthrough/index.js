@@ -12,7 +12,8 @@
 // address or the network while it is being imported MUST import from here.
 import './boot.js';
 
-export { WALKTHROUGH, LIVE, NATIVE } from './switch.js';
+export { WALKTHROUGH, LIVE, NATIVE, WT_WEB, WT_HOME } from './switch.js';
+export { WT_WEB_REFUSED } from './boot.js'; // web demo only: storage could not be proven sealed
 export {
   wtWait, wtRestart, WT_MS,
   WT_DONOR, WT_ADMIN_EMAIL, WT_CODE, WT_EIN, WT_JOIN_CODE,

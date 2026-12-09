@@ -15,14 +15,14 @@
 
 import { LIVE_KEY } from './switch.js';
 
-// Keys that keep living in the real store: the password wall's two keys, one
+// Keys that keep living in the real store: the password wall's three keys, one
 // per door (both stores each: landing/assets/gate.js remembers an unlock in
 // localStorage, or in sessionStorage when that is refused), the live-mode key,
 // and the chosen phone size (a viewing preference).
 // The demo door can still be on screen when this overlay goes up, so its key
 // MUST stay in this list: without it a correct password would be remembered
 // in memory only and asked for again on every load.
-const SURVIVORS = ['pc-site-access', 'pc-demo-access', LIVE_KEY, 'pc_demo_device'];
+const SURVIVORS = ['pc-site-access', 'pc-demo-access', 'pc-webdemo-access', LIVE_KEY, 'pc_demo_device'];
 
 /**
  * Install the overlay. Returns what happened:
@@ -31,8 +31,13 @@ const SURVIVORS = ['pc-site-access', 'pc-demo-access', LIVE_KEY, 'pc_demo_device
  *               still installed; there is nothing to protect and nothing to wipe.
  *   'wipe'    - the patch did not take. Fallback: the app's own pc_* keys are
  *               removed for real (never sb-*, never the survivors).
+ *   'unsealed' - strict only: the seal could not be proven; nothing was deleted.
+ *
+ * strict (the web demo page only): that page can open in a browser that also
+ * uses the real app, so it never falls back to deleting keys. Both stores must
+ * be proven sealed, or the result is 'unsealed' and the page refuses to start.
  */
-export function installStorageOverlay() {
+export function installStorageOverlay({ strict = false } = {}) {
   let ls = null;
   let ss = null;
   try { ls = window.localStorage; } catch { /* storage is blocked in this browser */ }
@@ -92,7 +97,8 @@ export function installStorageOverlay() {
   });
 
   // A blocked store has nothing to test and nothing to wipe.
-  if (!ls || !ss) return 'blocked';
+  // WEB DEMO (strict): one store readable and the other not is no proof that the patch took.
+  if (!ls || !ss) return strict && (ls || ss) ? 'unsealed' : 'blocked';
 
   // Self-test: a write through the patched API must read back, and the
   // browser's own getItem must NOT be able to see it.
@@ -103,6 +109,14 @@ export function installStorageOverlay() {
     sealed = ls.getItem(PROBE) === '1' && realGet.call(ls, PROBE) === null;
     ls.removeItem(PROBE);
   } catch { sealed = false; }
+  // WEB DEMO (strict): sessionStorage is proven too (a tab that ran the real app keeps its session keys).
+  if (sealed && strict) {
+    try {
+      ss.setItem(PROBE, '1');
+      sealed = ss.getItem(PROBE) === '1' && realGet.call(ss, PROBE) === null;
+      ss.removeItem(PROBE);
+    } catch { sealed = false; }
+  }
   if (sealed) return 'overlay';
 
   // The patch did not take in this browser. Put its own methods back so
@@ -118,6 +132,11 @@ export function installStorageOverlay() {
     proto.key = realKey;
     if (realLength) Object.defineProperty(proto, 'length', realLength);
   } catch { /* the prototype stays as it is; the wipe below uses the saved originals */ }
+  // WEB DEMO (strict): never delete a real key. The page refuses to start instead (boot.js, App.jsx).
+  if (strict) {
+    try { realRemove.call(ss, PROBE); } catch { /* storage refused: no probe to remove */ }
+    return 'unsealed';
+  }
   [ls, ss].forEach(store => {
     try {
       const count = realLength?.get ? realLength.get.call(store) : store.length;

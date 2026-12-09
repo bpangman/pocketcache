@@ -13,8 +13,9 @@
 // before anything else, and the Button primitive has no store dependency.
 import { Component } from 'react';
 import Button from './ui/Button';
+import { WT_WEB, WT_HOME } from '../walkthrough/index.js';
 
-const RESET_HREF = `${import.meta.env.BASE_URL || '/'}?reset=1`;
+const RESET_HREF = `${WT_WEB ? WT_HOME : (import.meta.env.BASE_URL || '/')}?reset=1`;
 
 export default class RootBoundary extends Component {
   state = { error: null };

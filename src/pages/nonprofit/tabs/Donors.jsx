@@ -8,7 +8,7 @@ import DemoPill from '../DemoPill';
 import { NpSheet, useNpLayout } from '../NpLayout';
 import { useNpDemoData } from '../useNpAdminActions';
 import { fmtCount } from '../../../lib/format';
-import { WALKTHROUGH } from '../../../walkthrough/index.js';
+import { WALKTHROUGH, WT_WEB } from '../../../walkthrough/index.js';
 
 // WALKTHROUGH (the web demo): the sample program's counts run into the
 // thousands, so they print with a thousands separator ("2,512 active").
@@ -17,8 +17,8 @@ const count = (n) => (WALKTHROUGH ? fmtCount(n) : n);
 // The three counts are wider there too ("2,512 active  216 paused  98 below
 // min"), so the line is a touch smaller and each count stays with its word; if
 // the line still does not fit, a whole count moves down rather than a word.
-const WT_COUNTS_LINE = WALKTHROUGH ? { fontSize: 13, columnGap: 12, rowGap: 2, flexWrap: 'wrap' } : null;
-const WT_COUNT = WALKTHROUGH ? { whiteSpace: 'nowrap' } : undefined;
+const WT_COUNTS_LINE = (WALKTHROUGH && !WT_WEB) ? { fontSize: 13, columnGap: 12, rowGap: 2, flexWrap: 'wrap' } : null;
+const WT_COUNT = (WALKTHROUGH && !WT_WEB) ? { whiteSpace: 'nowrap' } : undefined;
 
 function StatusChip({ status }) {
   const map = {
