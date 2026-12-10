@@ -11,8 +11,8 @@ import { getOrgStats } from '../lib/orgStats';
 import { fmtMoney, fmtMoneyCompact, memberSinceLabel, joinedDateISO } from '../lib/format';
 import {
   APP_FEE_LIVE, CHARGE_DAY, LARGE_DONATION_THRESHOLD, LOCK_DAY, MONTHLY_FLOOR, REVIEW_WINDOW_LAST_DAY,
-  chargeTotal, effectiveCharge, nextChargeLabel,
-  processingCoverFor, skipTargetMonth,
+  chargeTotal, effectiveCharge, nextChargeDate, nextChargeLabel,
+  processingCoverFor, skipDetails, skipForCharge,
 } from '../lib/billing';
 // Shared donor-facing derivations. `impactTier` used to be a verbatim duplicate of
 // MyCause.jsx's copy in this file; `billingExplainer` is now the product's only
@@ -1438,9 +1438,9 @@ export function WebSettings() {
     totalDonated, pendingRoundUps, boostDonation, cancelAccount, adminRole, deleteAccount,
     trackedCard, setTrackedCard, paymentMethod, setPaymentMethod, linkedCards,
     pendingSettingsAction, clearPendingSettingsAction,
-    monthlyCap, setMonthlyCap, skipNextCharge, setSkipNextCharge, hasAccount, setHasAccount, feeMonths,
+    monthlyCap, setMonthlyCap, skipNextCharge, setSkipNextCharge, skipMonth, skipTarget, realProjection, hasAccount, setHasAccount, feeMonths,
     chargeAdjustment, coverProcessing, setCoverProcessing,
-    demoMode, setDemoMode, demoActive, saveDisplayName, serverCaps,
+    demoMode, setDemoMode, demoActive, saveDisplayName, serverCaps, serverAnswered,
   } = useApp();
   const { message: toast, showToast, clearToast } = useWebToast();
   // realAcct: a real identity with demo mode OFF - the only state in which a
@@ -1469,10 +1469,23 @@ export function WebSettings() {
 
   // Dates come from lib/billing - the old local `new Date(y, m + 1, 11)` was
   // wrong for days 1 to 10, when the upcoming charge is THIS month's 11th.
-  // The skip is labelled with skipTargetMonth(): during the 1st-10th review
-  // window the charge on the 11th is LAST month's locked cycle, so that is the
-  // month a skip actually stops; from the 11th it is the month accruing now.
-  const skipMonthName = skipTargetMonth().label;
+  // The skip is labelled with AppContext's `skipTarget` (billing.skipTargetMonth,
+  // told the server's locked cycle): during the 1st-10th review window the
+  // charge on the 11th is LAST month's locked cycle, so that is the month a
+  // skip actually stops; from the 11th it is the month accruing now.
+  const skipMonthName = skipTarget.label;
+  // Same skip facts as the app's Settings (Settings.jsx): the target cycle's
+  // own dates and `final`, and a skip the card is still showing for a month
+  // other than the target (held, with no button, until the 12th or the lock).
+  const skipOpts = {
+    lockedCycle: realAcct ? (realProjection?.lockedCycle ?? null) : null,
+    serverApplies: realAcct && (!serverAnswered || !!serverCaps?.donorSettings),
+    feePending: realAcct && !APP_FEE_LIVE,
+  };
+  const skipInfo = skipDetails(skipTarget.monthKey, skipOpts);
+  const heldSkip = skipForCharge({ skipMonth, chargeDate: nextChargeDate(), targetKey: skipTarget.monthKey, ...skipOpts });
+  const lockedSkipStillShowing = !!heldSkip && heldSkip.coversShown
+    && heldSkip.monthKey !== skipTarget.monthKey;
   const chargeLabel = nextChargeLabel();
   // A skipped cycle collects NOTHING on `chargeLabel`; the $1 fee is not waived,
   // it rolls forward and lands on the charge after that. Every sentence that
@@ -1660,15 +1673,17 @@ export function WebSettings() {
             <div style={HAIRLINE} />
             <Row label="Skip a month"
               sub={<>
-                {skipNextCharge
-                  ? skipRowSub({ monthName: skipMonthName, feeMonths })
+                {lockedSkipStillShowing
+                  ? skipRowSub({ monthName: heldSkip.monthName, feeMonths, skip: heldSkip })
+                  : skipNextCharge
+                  ? skipRowSub({ monthName: skipMonthName, feeMonths, skip: skipInfo })
                   : skipRowOfferSub(skipMonthName)}
               </>}
-              right={skipNextCharge ? (
+              right={lockedSkipStillShowing ? null : skipNextCharge ? (skipInfo.final ? null : (
                 <Button variant="secondary" size="md" surface="web" fullWidth={false} onClick={() => setSkipNextCharge(false)} data-testid="web-skip-undo">
                   Undo
                 </Button>
-              ) : (
+              )) : (
                 <Button variant="primary" size="md" surface="web" fullWidth={false} onClick={() => { setSkipNextCharge(true); setModal('skip'); }} data-testid="web-skip-button">
                   Skip {skipMonthName}
                 </Button>
@@ -1896,7 +1911,7 @@ export function WebSettings() {
           the "$1 app fee is not waived" sentence attached to the good news. */}
       <Modal show={modal === 'skip'} onClose={() => setModal(null)} title={`${skipMonthName} skipped`}>
         <div data-testid="web-skip-modal">
-          {skipConfirmParagraphs({ monthName: skipMonthName, feeMonths }).map((para, i, all) => (
+          {skipConfirmParagraphs({ monthName: skipMonthName, feeMonths, skip: skipInfo, final: skipInfo.final }).map((para, i, all) => (
             <p key={i} style={{ margin: i === all.length - 1 ? '0 0 16px' : '0 0 10px', fontSize: 15, color: INK.secondary, lineHeight: 1.6 }}>
               {para}
             </p>

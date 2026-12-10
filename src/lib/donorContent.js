@@ -20,7 +20,7 @@
 import { MONTHLY_DATA, TRANSACTIONS, CURRENT_MONTH_PENDING, PRIOR_MONTHS_SUM } from '../data/transactions';
 import {
   MAX_FEE_MONTHS, MONTHLY_FLOOR, LOCK_DAY, REVIEW_WINDOW_LAST_DAY, CHARGE_DAY,
-  chargeAfterNextLabel, nextChargeLabel,
+  chargeAfterNextLabel, monthKey, nextChargeLabel,
 } from './billing';
 import { fmtMoney } from './format';
 import { Sprout, Star, Trophy, Gem, Sparkles, Rocket, Medal, Crown, Target, Award } from 'lucide-react';
@@ -365,8 +365,10 @@ export const SKIP_COLLECT_LABEL = 'To be collected';
 export const SKIP_COLLECT_AMOUNT = '$0.00';
 
 /** When the normal lock-on-the-1st / charge-on-the-11th rhythm picks back up.
- *  Says "next month's round-ups" deliberately: this month's are gone, so the
- *  resumed schedule is about money the donor has not rounded up yet. */
+ *  Says "next month's round-ups" deliberately: for a skip of the month accruing
+ *  now, this month's are gone, so the resumed schedule is about money the donor
+ *  has not rounded up yet. A skip of last month's LOCKED cycle names the month
+ *  that resumes instead (built in skipExplainer). */
 export const SKIP_RESUME_LINE = "Normal timing resumes with next month's round-ups - exact amount emailed on the 1st, charged on the 11th.";
 
 /** How a donor gets out of the skip. */
@@ -376,6 +378,28 @@ export const SKIP_UNDO_LINE = 'Un-skip anytime in Settings.';
  *  accrual figure can never read as money that is about to be collected. */
 export const SKIP_TILE_SUB = 'Never charged';
 
+/** The undo sentence once the server has applied a skip it cannot reverse
+ *  (an in-window skip of the locked cycle, or an accruing skip after the lock). */
+export const SKIP_FINAL_LINE = 'This skip is final - it cannot be undone.';
+
+/** Pending-tile sub-label while THIS month is the skipped one. A Give Extra
+ *  gift is never skipped (it joins the next charge that runs), so the tile must
+ *  not put it under "Never charged". */
+export function skipTileSub(extras = 0) {
+  return extras > 0 ? `Never charged, except the $${fmtMoney(extras)} gift` : SKIP_TILE_SUB;
+}
+
+/** A Give Extra gift rides past a skipped cycle to the next charge that runs. */
+export function skipGiftLine(extras, landsOn) {
+  return `Your $${fmtMoney(extras)} extra gift is not skipped - it joins your ${landsOn} charge.`;
+}
+
+/** The "skip instead" button: names the month when it is not this month (the
+ *  1st-10th window skips LAST month's locked charge). */
+export function skipInsteadLabel(target, now = new Date()) {
+  return target.monthKey === monthKey(now) ? 'Skip this month instead' : `Skip ${target.label} instead`;
+}
+
 /**
  * The house framing, tied to the charge date it is actually true about.
  *
@@ -384,19 +408,32 @@ export const SKIP_TILE_SUB = 'Never charged';
  * `skipSummaryLine()` which does the pairing for you.
  *
  * @param {Date} [now] - injectable clock, same convention as lib/billing.
+ * @param {string} [chargeLabel] - the skipped cycle's own charge date
+ *   (billing.skipDetails); defaults to the upcoming charge.
  * @returns {string} e.g. "You're only charged in the months you give, so nothing is collected on Aug 11."
  */
-export function skipStatusLine(now = new Date()) {
-  return `You're only charged in the months you give, so nothing is collected on ${nextChargeLabel(now)}.`;
+export function skipStatusLine(now = new Date(), chargeLabel = nextChargeLabel(now)) {
+  return `You're only charged in the months you give, so nothing is collected on ${chargeLabel}.`;
 }
 
 /**
  * Sentence stating the accrued round-ups are gone, not deferred.
- * @param {number} pendingRoundUps - round-ups accrued this cycle.
+ * @param {number|null} pendingRoundUps - round-ups accrued this cycle (or the
+ *   locked month's round-ups; null when not known).
+ * @param {string|null} [monthName] - set for a skip of last month's LOCKED
+ *   cycle, so the sentence names that month instead of "this month".
  * @returns {string}
  */
-export function skipAccruedLine(pendingRoundUps) {
-  return `Your $${fmtMoney(pendingRoundUps)} of round-ups this month is never charged - it does not roll over and it will not be collected later.`;
+export function skipAccruedLine(pendingRoundUps, monthName = null) {
+  if (!monthName) {
+    return `Your $${fmtMoney(pendingRoundUps)} of round-ups this month is never charged - it does not roll over and it will not be collected later.`;
+  }
+  // A locked month skipped in the review window. A real account's locked cycle
+  // does not report its round-ups alone, so the month is named without a figure.
+  if (pendingRoundUps === null || pendingRoundUps === undefined) {
+    return `Your ${monthName} round-ups are never charged - they do not roll over and they will not be collected later.`;
+  }
+  return `Your $${fmtMoney(pendingRoundUps)} of ${monthName} round-ups is never charged - it does not roll over and it will not be collected later.`;
 }
 
 /**
@@ -407,11 +444,25 @@ export function skipAccruedLine(pendingRoundUps) {
  *
  * @param {number} feeMonths - months of $1 fee pending today.
  * @param {Date} [now] - injectable clock.
+ * @param {object} [o]
+ * @param {string|null} [o.landsOn] - the charge the $1 lands on (the skip's
+ *   feeChargeLabel); defaults to the charge after the upcoming one.
+ * @param {boolean} [o.rolled] - the server already applied the skip.
+ * @param {boolean} [o.pendingFee] - real account while the fee is not collected.
  * @returns {string}
  */
-export function skipFeeLine(feeMonths, now = new Date()) {
-  const rolled = Math.min(feeMonths + 1, MAX_FEE_MONTHS);
-  return `The $1 app fee is not waived, though: it rolls forward and joins your ${chargeAfterNextLabel(now)} charge as $1 × ${rolled}.`;
+export function skipFeeLine(feeMonths, now = new Date(), { landsOn = null, rolled = false, pendingFee = false } = {}) {
+  // `rolled`: the server has already applied the skip, so its fee_months
+  // (the charge the $1 lands on) already counts the skipped month.
+  const n = Math.min(rolled ? feeMonths : feeMonths + 1, MAX_FEE_MONTHS);
+  const on = landsOn ?? chargeAfterNextLabel(now);
+  // `pendingFee`: a real account while the fee is not collected
+  // (billing.APP_FEE_LIVE false) - the $1 is recorded, never charged yet,
+  // same wording as appFeePendingLine().
+  if (pendingFee) {
+    return `The $1 app fee is not waived, though: it rolls forward to your ${on} charge as $1 × ${n} - starts at launch, not charged yet.`;
+  }
+  return `The $1 app fee is not waived, though: it rolls forward and joins your ${on} charge as $1 × ${n}.`;
 }
 
 /**
@@ -420,10 +471,13 @@ export function skipFeeLine(feeMonths, now = new Date()) {
  * sub-label) where the full explainer will not fit.
  * @param {number} feeMonths - months of $1 fee pending today.
  * @param {Date} [now] - injectable clock.
+ * @param {object|null} [skip] - billing.skipDetails() / skipForCharge() answer;
+ *   when given, every date comes from the skipped cycle itself.
  * @returns {string}
  */
-export function skipSummaryLine(feeMonths, now = new Date()) {
-  return `${skipStatusLine(now)} ${skipFeeLine(feeMonths, now)}`;
+export function skipSummaryLine(feeMonths, now = new Date(), skip = null) {
+  if (!skip) return `${skipStatusLine(now)} ${skipFeeLine(feeMonths, now)}`;
+  return `${skipStatusLine(now, skip.chargeLabel)} ${skipFeeLine(feeMonths, now, { landsOn: skip.feeChargeLabel, rolled: skip.serverConfirmed, pendingFee: skip.feePending })}`;
 }
 
 /**
@@ -431,18 +485,40 @@ export function skipSummaryLine(feeMonths, now = new Date()) {
  * Identical string on the app and in the browser - that is the whole point of
  * composing it here instead of at each call site.
  * @param {object} o
- * @param {number} o.pendingRoundUps - round-ups accrued this cycle.
+ * @param {number|null} o.pendingRoundUps - the money the skip waives.
  * @param {number} o.feeMonths - months of $1 fee pending today.
  * @param {Date} [o.now] - injectable clock.
+ * @param {object|null} [o.skip] - billing.skipForCharge() answer; when given,
+ *   every date and month name comes from the skipped cycle itself.
+ * @param {number} [o.extras] - Give Extra gifts pending (never skipped).
  * @returns {string}
  */
-export function skipExplainer({ pendingRoundUps, feeMonths, now = new Date() }) {
+export function skipExplainer({ pendingRoundUps, feeMonths, now = new Date(), skip = null, extras = 0 }) {
+  if (!skip) {
+    return [
+      skipStatusLine(now),
+      skipAccruedLine(pendingRoundUps),
+      skipFeeLine(feeMonths, now),
+      SKIP_RESUME_LINE,
+      SKIP_UNDO_LINE,
+    ].join(' ');
+  }
+  // `skip` is billing.skipForCharge()'s answer; `pendingRoundUps` is the money it
+  // waives (the locked round-ups for a 'locked' skip, this month's accrual otherwise).
+  const lockedSkip = skip.kind === 'locked';
   return [
-    skipStatusLine(now),
-    skipAccruedLine(pendingRoundUps),
-    skipFeeLine(feeMonths, now),
-    SKIP_RESUME_LINE,
-    SKIP_UNDO_LINE,
+    skipStatusLine(now, skip.chargeLabel),
+    skipAccruedLine(pendingRoundUps, lockedSkip ? skip.monthName : null),
+    skipFeeLine(feeMonths, now, { landsOn: skip.feeChargeLabel, rolled: skip.serverConfirmed, pendingFee: skip.feePending }),
+    ...(extras > 0 ? [skipGiftLine(extras, skip.feeChargeLabel)] : []),
+    lockedSkip
+      ? `Normal timing resumes with ${skip.resumeMonthName}'s round-ups - exact amount emailed on the 1st, charged on the 11th.`
+      : SKIP_RESUME_LINE,
+    // skip.final: the server applied it, or Settings no longer offers an Undo
+    // for it (billing.skipDetails) - never point the donor at a missing button.
+    skip.final
+      ? SKIP_FINAL_LINE
+      : lockedSkip ? `Un-skip in Settings before ${skip.chargeLabel}.` : SKIP_UNDO_LINE,
   ].join(' ');
 }
 
@@ -452,10 +528,11 @@ export function skipExplainer({ pendingRoundUps, feeMonths, now = new Date() }) 
  * @param {string} o.monthName - the month being skipped, e.g. 'July'.
  * @param {number} o.feeMonths - months of $1 fee pending today.
  * @param {Date} [o.now] - injectable clock.
+ * @param {object|null} [o.skip] - billing.skipDetails() answer for that month.
  * @returns {string}
  */
-export function skipRowSub({ monthName, feeMonths, now = new Date() }) {
-  return `${monthName} skipped. ${skipSummaryLine(feeMonths, now)}`;
+export function skipRowSub({ monthName, feeMonths, now = new Date(), skip = null }) {
+  return `${monthName} skipped. ${skipSummaryLine(feeMonths, now, skip)}`;
 }
 
 /**
@@ -476,13 +553,22 @@ export function skipRowOfferSub(monthName) {
  * @param {string} o.monthName - the month being skipped.
  * @param {number} o.feeMonths - months of $1 fee pending today.
  * @param {Date} [o.now] - injectable clock.
+ * @param {object|null} [o.skip] - billing.skipDetails() answer for that month.
+ * @param {boolean} [o.final] - no Undo exists for this skip (skip.final).
  * @returns {string[]}
  */
-export function skipConfirmParagraphs({ monthName, feeMonths, now = new Date() }) {
+export function skipConfirmParagraphs({ monthName, feeMonths, now = new Date(), skip = null, final = false }) {
+  const chargeLabel = skip ? skip.chargeLabel : nextChargeLabel(now);
+  // A locked cycle can be un-skipped (locally) until its charge; an accruing
+  // month only until it locks on the 1st, when the server applies the skip.
+  const undoBy = skip ? (skip.kind === 'locked' ? skip.chargeLabel : skip.lockLabel) : nextChargeLabel(now);
+  const feeLine = skip
+    ? skipFeeLine(feeMonths, now, { landsOn: skip.feeChargeLabel, rolled: skip.serverConfirmed, pendingFee: skip.feePending })
+    : skipFeeLine(feeMonths, now);
   return [
     `You're only charged in the months you give, so ${monthName}'s round-ups are simply never charged - they don't roll over and they don't come out later.`,
-    `Nothing is collected on ${nextChargeLabel(now)}. ${skipFeeLine(feeMonths, now)}`,
-    `Changed your mind? Tap Undo on this screen any time before ${nextChargeLabel(now)}.`,
+    `Nothing is collected on ${chargeLabel}. ${feeLine}`,
+    final ? SKIP_FINAL_LINE : `Changed your mind? Tap Undo on this screen any time before ${undoBy}.`,
   ];
 }
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { IDENTITY_KEYS, loadKey, saveKey } from '../store/identityStore';
 import { listCustomOrgs, findOrgByCode, getAppleApproval, BGCA_DEMO_ADMIN_EMAIL } from '../store/orgStore';
 import { CURRENT_MONTH_PENDING } from '../data/transactions';
-import { chargeTotal, effectiveCharge, processingCoverFor, nextChargeLabel, monthKey, MONTHLY_FLOOR } from '../lib/billing';
+import { chargeTotal, cycleKeyForCharge, effectiveCharge, feeMonthsForCycle, processingCoverFor, nextChargeDate, nextChargeLabel, monthKey, MONTHLY_FLOOR } from '../lib/billing';
 import { fmtMoney } from '../lib/format';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, FUNCTIONS_BASE } from '../lib/supa';
 import CoinMark from '../components/CoinMark';
@@ -487,7 +487,7 @@ function DonorCard() {
   const multiplier = loadKey('pc_multiplier', 1);
   const monthlyCap = loadKey('pc_monthly_cap', null);
   const chargeAdjustment = loadKey('pc_charge_adjustment', null);
-  const feeMonths = loadKey('pc_fee_months', 1);
+  const feeMonths = feeMonthsForCycle({ feeMonths: loadKey('pc_fee_months', 1), skipMonth: loadKey('pc_skip_month', null), cycleKey: cycleKeyForCharge(nextChargeDate()) });
   const coverProcessingPref = loadKey('pc_cover_processing', true);
   const skipMonth = loadKey('pc_skip_month', null);
 

@@ -26,7 +26,7 @@ import ChargeReviewAlert from '../components/ChargeReviewAlert';
 import {
   APP_FEE_LIVE, CHARGE_DAY, LOCK_DAY, MONTHLY_FLOOR,
   chargeAfterNextLabel, chargeTotal, currentMonthName, effectiveCharge, firstEligibleChargeDate,
-  isBelowFloor, nextChargeDate, processingCoverFor,
+  isBelowFloor, nextChargeDate, processingCoverFor, skipForCharge,
 } from '../lib/billing';
 // Skipped-cycle copy comes from lib/donorContent, the same module the app
 // Dashboard reads, so the two donor surfaces render byte-identical sentences and
@@ -34,8 +34,8 @@ import {
 // in the months you give" framing never appears without the $1-rolls-forward
 // sentence beside it - is documented at the top of that section.
 import {
-  SKIP_COLLECT_AMOUNT, SKIP_COLLECT_LABEL, SKIP_TILE_SUB,
-  skipExplainer, skipSummaryLine,
+  SKIP_COLLECT_AMOUNT, SKIP_COLLECT_LABEL,
+  skipExplainer, skipSummaryLine, skipTileSub,
 } from '../lib/donorContent';
 
 // ─── The browser-native donor portal ─────────────────────────────────────────
@@ -109,6 +109,7 @@ function cycleView({ realAcct, joinedAt, now = new Date() }) {
   const lockDate = new Date(chargeDate.getFullYear(), chargeDate.getMonth(), LOCK_DAY);
   const accruingLock = new Date(now.getFullYear(), now.getMonth() + 1, LOCK_DAY);
   return {
+    now,
     chargeDate,
     chargeLabel: shortDay(chargeDate),
     firstPartial,
@@ -604,7 +605,7 @@ function ActivityLinkCard({ onOpen, demoActive, realCount = 0, realLifetimeCount
 //               round up, so the card asks for the link instead of explaining
 //               rollovers and fees on a $0 balance.
 function EstimateCard({
-  pending, extras = 0, feeMonths, npShort, onGiveExtra, skipped,
+  pending, extras = 0, feeMonths, npShort, onGiveExtra, skipped, skip = null, skipAmount = null,
   monthlyCap, chargeAdjustment, onAdjust, processingCover,
   demoActive, realAcct, includeFee, cycle, locked, total, rollingOver, rolloverIn = 0,
   noBank, onLinkBank,
@@ -612,13 +613,13 @@ function EstimateCard({
   const roundUps = effectiveCharge({ pendingRoundUps: pending, monthlyCap, chargeAdjustment });
   const capActive = monthlyCap !== null && monthlyCap !== undefined && pending > monthlyCap;
   const adjusted = chargeAdjustment !== null && chargeAdjustment !== undefined;
-  const lockedMode = cycle.lockedMode && !skipped && !noBank;
+  const lockedMode = cycle.lockedMode && !noBank;
   const lockedCharges = !!locked && !isBelowFloor(locked.total);
   // What the Adjust button can act on: the locked amount in the review window,
   // the accruing total otherwise. Under the floor there is nothing to adjust.
   const canAdjust = !skipped && !noBank && (lockedMode ? (lockedCharges && !WT_WEB) : !rollingOver);
   const title = skipped
-    ? 'Next charge · skipped this month'
+    ? (skip.kind === 'locked' ? `${skip.monthName}'s charge · skipped` : 'Next charge · skipped this month')
     : cycle.firstPartial
       ? `First charge: ${cycle.chargeLabel} (if $${MONTHLY_FLOOR}+)`
       : lockedMode
@@ -635,9 +636,9 @@ function EstimateCard({
   return (
     <div style={{ ...CARD, padding: 24 }}>
       <SectionTitle>{title}</SectionTitle>
-      {skipped && (
+      {skip && (
         <p style={{ margin: '8px 0 0', fontSize: 14, lineHeight: 1.55, color: 'var(--warning)', background: 'var(--warning-50)', border: '1px solid #fde68a', borderRadius: RADIUS.sm, padding: '8px 12px' }} data-testid="web-estimate-skipped">
-          {skipExplainer({ pendingRoundUps: pending, feeMonths })}
+          {skipExplainer({ pendingRoundUps: skipAmount, feeMonths, skip, extras })}
         </p>
       )}
 
@@ -681,7 +682,26 @@ function EstimateCard({
       ) : lockedMode ? (
         /* ── Days 1 to 11: last month's LOCKED amount ── */
         <div style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-          {lockedCharges ? (
+          {skipped ? (
+            /* The locked month was skipped: its round-ups (when known) and the
+               zero that is collected. A real account's locked cycle does not
+               report its round-ups alone, so that row is left out there. */
+            <>
+              {skipAmount !== null && (
+                <>
+                  <div style={row}>
+                    <span style={{ color: INK.secondary }}>{cycle.monthName} round-ups, locked {cycle.lockLabel}</span>
+                    <span style={amount} data-testid="web-estimate-roundups">${fmtMoney(skipAmount)}</span>
+                  </div>
+                  <div style={divider} />
+                </>
+              )}
+              <div style={row}>
+                <span style={{ color: INK.primary, fontWeight: 700 }}>{SKIP_COLLECT_LABEL}</span>
+                <span style={{ color: 'var(--warning)', fontWeight: 800, fontSize: 18, ...NUMS }} data-testid="web-estimate-total">{SKIP_COLLECT_AMOUNT}</span>
+              </div>
+            </>
+          ) : lockedCharges ? (
             <>
               <div style={row}>
                 <span style={{ color: INK.secondary }}>{cycle.monthName} round-ups, locked {cycle.lockLabel}</span>
@@ -713,9 +733,11 @@ function EstimateCard({
               the two can never be read as one number. */}
           <p style={{ ...helper, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }} data-testid="web-estimate-accruing">
             {cycle.accruing.monthName} so far: <strong style={{ color: INK.primary, fontWeight: 600, ...NUMS }}>${fmtMoney(pending)}</strong>
-            {' '}-  locks {cycle.accruing.lockLabel}, charged {cycle.accruing.chargeLabel}.
+            {skip && !skipped
+              ? <>{' '}-  skipped, never charged.</>
+              : <>{' '}-  locks {cycle.accruing.lockLabel}, charged {cycle.accruing.chargeLabel}.</>}
           </p>
-          {realAcct && !includeFee && (
+          {!skipped && realAcct && !includeFee && (
             <p style={helper} data-testid="web-estimate-fee-pending">{appFeePendingLine(feeMonths)}</p>
           )}
         </div>
@@ -1111,7 +1133,7 @@ function writeTabToUrl(id) {
 export default function WebDashboard() {
   const app = useApp();
   const {
-    selectedNonprofit, totalDonated, pendingRoundUps, skipNextCharge,
+    selectedNonprofit, totalDonated, pendingRoundUps, skipNextCharge, skipMonth, skipTarget, serverCaps, serverAnswered,
     feeMonths, signOut, adminRole, setPage, setLastMode, hasAccount,
     goToOnboardingStep, setPendingSettingsAction,
     monthlyCap, chargeAdjustment, setChargeAdjustment, roundUpMultiplier,
@@ -1208,16 +1230,37 @@ export default function WebDashboard() {
     const series = demoData.monthlyData ?? [];
     const prev = series[series.length - 2];
     if (!prev) return null;
-    const fee = includeFee ? 1 : 0;
+    const fee = includeFee ? feeMonths : 0;
     return { roundUps: prev.donated, fee, total: parseFloat((prev.donated + fee).toFixed(2)) };
-  }, [realAcct, realProjection, demoData, includeFee]);
+  }, [realAcct, realProjection, demoData, includeFee, feeMonths]);
   const lockedCharges = !!locked && !isBelowFloor(locked.total);
+  // Which skip, if any, touches the charge this card shows (lib/billing
+  // skipForCharge), keyed on the card's own charge date so the card and its
+  // skip copy always name the same month. Same call as the app Dashboard.
+  const skip = skipForCharge({
+    skipMonth,
+    lockedCycle: realAcct ? (realProjection?.lockedCycle ?? null) : null,
+    chargeDate: cycle.chargeDate,
+    now: cycle.now,
+    serverApplies: realAcct && (!serverAnswered || !!serverCaps?.donorSettings),
+    targetKey: skipTarget.monthKey,
+    feePending: realAcct && !APP_FEE_LIVE,
+  });
+  const skipped = !!skip && skip.coversShown;
+  // The money the skip waives: the locked round-ups (no figure for a real
+  // account - the server does not report it), or this month's accrual.
+  const skipAmount = !skip ? null
+    : skip.kind === 'locked' ? (realAcct ? null : (locked?.roundUps ?? null))
+      : pendingRoundUps;
+  // The Pending tile is this month's money: "never charged" only when THIS
+  // month is the skipped one.
+  const accruingSkipped = !!skip && skip.kind === 'accruing';
   // What "Adjust this charge" acts on, the same rule the phone's AdjustChargeSheet
   // uses (Dashboard.jsx adjustBase): the LOCKED round-ups during the review
   // window, the accruing total otherwise. The modal used to get this month's
   // accrual while the card's button was gated on October's locked amount, so a
   // $13.47 charge opened a modal saying $4.63 was under the floor.
-  const adjustLocked = cycle.lockedMode && !skipNextCharge && !noBank && !!locked;
+  const adjustLocked = cycle.lockedMode && !skipped && !noBank && !!locked;
   const adjustBase = adjustLocked ? locked.roundUps : pendingRoundUps;
   const adjustPeriodLabel = adjustLocked ? `in ${cycle.monthName}` : 'this month';
 
@@ -1284,8 +1327,8 @@ export default function WebDashboard() {
   const menuItem = { display: 'flex', alignItems: 'center', width: '100%', minHeight: 44, textAlign: 'left', border: 'none', background: 'transparent', padding: '8px 12px', fontSize: 15, fontWeight: 600, color: INK.primary, cursor: 'pointer', borderRadius: RADIUS.xs, fontFamily: 'inherit' };
 
   // The Next-charge KPI's sub line, from the same facts the EstimateCard reads.
-  const nextChargeSub = skipNextCharge
-    ? skipSummaryLine(feeMonths)
+  const nextChargeSub = skipped
+    ? skipSummaryLine(feeMonths, undefined, skip)
     : noBank
       ? 'Link your bank to start rounding up'
       : cycle.firstPartial
@@ -1528,8 +1571,8 @@ export default function WebDashboard() {
                 // untouched; the sub names the pledge portion when there is
                 // one, exactly as the app's Pending tile does.
                 value={`$${fmtMoney(pendingRoundUps + giveExtraPending)}`}
-                sub={skipNextCharge
-                  ? SKIP_TILE_SUB
+                sub={accruingSkipped
+                  ? skipTileSub(giveExtraPending)
                   : giveExtraPending > 0
                     ? `Incl. $${fmtMoney(giveExtraPending)} extra gift`
                     : hasRealBankLinked
@@ -1547,11 +1590,11 @@ export default function WebDashboard() {
               />
               <Kpi
                 testId="web-kpi-next-charge"
-                label={cycle.firstPartial && !skipNextCharge ? 'First charge' : 'Next charge'}
+                label={cycle.firstPartial && !skipped ? 'First charge' : 'Next charge'}
                 // The tile's headline figure on a skipped cycle is the amount, not
                 // the word "Skipped": $0.00 is what leaves the account. For a new
                 // donor it is the first charge that can hold their round-ups.
-                value={skipNextCharge ? SKIP_COLLECT_AMOUNT : noBank ? '--' : cycle.chargeLabel}
+                value={skipped ? SKIP_COLLECT_AMOUNT : noBank ? '--' : cycle.chargeLabel}
                 sub={nextChargeSub}
               />
             </div>
@@ -1596,7 +1639,9 @@ export default function WebDashboard() {
                   feeMonths={feeMonths}
                   npShort={npShort}
                   onGiveExtra={() => setGiveExtra(true)}
-                  skipped={skipNextCharge}
+                  skipped={skipped}
+                  skip={skip}
+                  skipAmount={skipAmount}
                   monthlyCap={monthlyCap}
                   chargeAdjustment={chargeAdjustment}
                   onAdjust={() => setAdjustCharge(true)}

@@ -22,7 +22,7 @@ import { resolveOrgByCode, isOrgPending, ORG_PENDING_MESSAGE } from '../store/or
 import { loadKey, saveKey } from '../store/identityStore';
 import {
   APP_FEE_LIVE, CHARGE_DAY, LOCK_DAY, MONTHLY_FLOOR, REVIEW_WINDOW_LAST_DAY, chargeTotal,
-  effectiveCharge, nextChargeLabel, processingCoverFor, skipTargetMonth,
+  effectiveCharge, nextChargeDate, nextChargeLabel, processingCoverFor, skipDetails, skipForCharge,
 } from '../lib/billing';
 import { fmtMoney, joinedDateISO, memberSinceLabel } from '../lib/format';
 import {
@@ -1354,8 +1354,8 @@ export default function Settings() {
     pendingSettingsAction, clearPendingSettingsAction, showToast,
     monthlyCap, setMonthlyCap, chargeAdjustment,
     coverProcessing, setCoverProcessing,
-    skipNextCharge, setSkipNextCharge, feeMonths, hasAccount, setHasAccount,
-    demoMode, setDemoMode, demoActive, serverCaps, saveDisplayName,
+    skipNextCharge, setSkipNextCharge, skipMonth, skipTarget, realProjection, feeMonths, hasAccount, setHasAccount,
+    demoMode, setDemoMode, demoActive, serverCaps, serverAnswered, saveDisplayName,
   } = useApp();
   const brand = useTheme();
 
@@ -1413,13 +1413,36 @@ export default function Settings() {
   const [showChangeEmail, setShowChangeEmail] = useState(false);
   const [showEditName, setShowEditName] = useState(false);
 
-  // Dates come from lib/billing, never from local math. skipTargetMonth() names
+  // Dates come from lib/billing, never from local math. AppContext's
+  // `skipTarget` (billing.skipTargetMonth, told the server's locked cycle) names
   // the cycle a skip can still stop: during the review window (days 1-10) that
   // is LAST month's locked cycle, the one charging on the 11th; from the 11th
   // on it is the month accruing now. The row, the modal, the export and the
   // server request (AppContext.setSkipNextCharge) all use this one answer.
-  const skipTarget = skipTargetMonth();
   const skipMonthName = skipTarget.label;
+  // That cycle's own dates, its kind and whether it is final (lib/billing
+  // skipDetails), so the row and the confirm box never borrow today's dates.
+  // `final`: a real skip of the LOCKED cycle is applied by the server at once
+  // and cannot be undone there - the same rule the dashboards' banner uses,
+  // so the box, the Undo button and the banner always agree.
+  const skipOpts = {
+    lockedCycle: realAcct ? (realProjection?.lockedCycle ?? null) : null,
+    serverApplies: realAcct && (!serverAnswered || !!serverCaps?.donorSettings),
+    feePending: realAcct && !APP_FEE_LIVE,
+  };
+  const skipInfo = skipDetails(skipTarget.monthKey, skipOpts);
+  // A skip the charge card is still showing for LAST month (the 11th, and from
+  // 6 pm CT on the 10th when skipTarget has already moved on): Settings shows
+  // that skip, with no button, instead of offering a second one. The client
+  // keeps one skip mark and the cards show one skip, so a second tap would
+  // either drop the first (demo) or add one no screen shows (real). The offer
+  // comes back on the 12th, three weeks before the month locks.
+  // Also a real account's skip of the month still accruing on the evening of
+  // its last day (UTC has rolled over, the 1st's lock has not run): held too,
+  // so a second tap cannot overwrite it before the lock applies it.
+  const heldSkip = skipForCharge({ skipMonth, chargeDate: nextChargeDate(), targetKey: skipTarget.monthKey, ...skipOpts });
+  const lockedSkipStillShowing = !!heldSkip && heldSkip.coversShown
+    && heldSkip.monthKey !== skipTarget.monthKey;
   const chargeLabel = nextChargeLabel();
   // The charge AFTER the upcoming one (where a skipped cycle's $1 fee lands) and
   // the multiplier it lands as are derived inside lib/donorContent's skip copy,
@@ -1652,14 +1675,16 @@ export default function Settings() {
             // caveat too: this row is the decision point, and "Skip July's
             // charge" on its own was the one place a donor could opt in
             // believing the month was free.
-            sub={skipNextCharge
-              ? skipRowSub({ monthName: skipMonthName, feeMonths })
+            sub={lockedSkipStillShowing
+              ? skipRowSub({ monthName: heldSkip.monthName, feeMonths, skip: heldSkip })
+              : skipNextCharge
+              ? skipRowSub({ monthName: skipMonthName, feeMonths, skip: skipInfo })
               : skipRowOfferSub(skipMonthName)}
-            right={skipNextCharge ? (
+            right={lockedSkipStillShowing ? null : skipNextCharge ? (skipInfo.final ? null : (
               <PillButton brand={brand} onClick={() => setSkipNextCharge(false)}>
                 Undo
               </PillButton>
-            ) : (
+            )) : (
               <PillButton brand={brand} filled onClick={() => { setSkipNextCharge(true); setShowSkipConfirm(true); }}>
                 Skip {skipMonthName}
               </PillButton>
@@ -2060,7 +2085,7 @@ export default function Settings() {
         show={showSkipConfirm}
         onClose={() => setShowSkipConfirm(false)}
         monthName={skipMonthName}
-        paragraphs={skipConfirmParagraphs({ monthName: skipMonthName, feeMonths })}
+        paragraphs={skipConfirmParagraphs({ monthName: skipMonthName, feeMonths, skip: skipInfo, final: skipInfo.final })}
         brand={brand}
       />
 

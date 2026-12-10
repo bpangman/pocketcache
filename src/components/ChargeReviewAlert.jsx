@@ -4,9 +4,9 @@ import { useApp } from '../store/AppContext';
 import { fmtMoney } from '../lib/format';
 import {
   APP_FEE_LIVE, MONTHLY_FLOOR, chargeTotal, effectiveCharge, inReviewWindow, isBelowFloor,
-  monthKey, nextChargeLabel, processingCoverFor, roundUpMonthName,
+  monthKey, nextChargeLabel, processingCoverFor, roundUpMonthName, skipTargetMonth,
 } from '../lib/billing';
-import { PREVIEW_NOTE, ROLL_FORWARD_NOTE, adjustBounds, appFeePendingLine } from '../lib/donorContent';
+import { PREVIEW_NOTE, ROLL_FORWARD_NOTE, adjustBounds, appFeePendingLine, skipInsteadLabel } from '../lib/donorContent';
 import { Z, scrim, centered } from '../lib/overlay';
 import { loadKey, saveKey } from '../store/identityStore';
 import Button from './ui/Button';
@@ -66,7 +66,7 @@ function Row({ label, value, muted, strong, children }) {
 
 export default function ChargeReviewAlert({ surface = 'app' }) {
   const {
-    hasAccount, accountStatus, skipNextCharge, setSkipNextCharge, selectedNonprofit,
+    hasAccount, accountStatus, skipNextCharge, setSkipNextCharge, skipMonth, skipTarget, selectedNonprofit,
     pendingRoundUps, feeMonths, monthlyCap, chargeAdjustment, setChargeAdjustment,
     coverProcessing, demoMode, giveExtraPending,
     // Server-side truth (state-core): the cycle that locked on the 1st and
@@ -109,8 +109,14 @@ export default function ChargeReviewAlert({ surface = 'app' }) {
   // !demoMode: with demo mode on, pendingRoundUps is the fake dataset - this
   // alert is about the donor's REAL upcoming charge, so quoting demo figures
   // in it would misinform. It comes back the moment demo mode is off.
+  // skippedHere: this device's skip of the cycle the alert reviews (last month,
+  // on the calendar alone). On the evening of a month's last day UTC is already
+  // in the window but the 1st's lock has not run, so skipTarget (and with it
+  // skipNextCharge) has moved on to the new month - the skipped month's charge
+  // must still not be offered for review.
+  const skippedHere = skipMonth === skipTargetMonth().monthKey;
   const show = !acknowledged && hasAccount && accountStatus === 'active'
-    && !skipNextCharge && selectedNonprofit && (roundUps > 0 || !!locked) && !demoMode
+    && !skipNextCharge && !skippedHere && selectedNonprofit && (roundUps > 0 || !!locked) && !demoMode
     && (!!preview || inReviewWindow());
   if (!show) return null;
 
@@ -263,7 +269,7 @@ export default function ChargeReviewAlert({ surface = 'app' }) {
                 ${fmtMoney(roundUps)} in round-ups is under the ${MONTHLY_FLOOR} minimum, so there is nothing to adjust. {ROLL_FORWARD_NOTE}
               </p>
               <div style={{ display: 'grid', gap: 8 }}>
-                <Button size="md" variant="secondary" onClick={skipInstead}>Skip this month instead</Button>
+                <Button size="md" variant="secondary" onClick={skipInstead}>{skipInsteadLabel(skipTarget)}</Button>
                 <Button size="md" variant="tertiary" onClick={() => setAdjusting(false)}>Back</Button>
               </div>
             </>

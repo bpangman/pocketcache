@@ -9,12 +9,13 @@ import {
   APP_FEE_LIVE, CHARGE_DAY, LOCK_DAY, MONTHLY_FLOOR,
   chargeAfterNextLabel, chargeTotal, currentMonthName, effectiveCharge,
   firstEligibleChargeDate, isBelowFloor, nextChargeDate,
-  processingCoverFor, roundUpMonthName,
+  processingCoverFor, roundUpMonthName, skipForCharge,
 } from '../lib/billing';
 import {
   ADJUST_NOTE, PREVIEW_NOTE, ROLL_FORWARD_NOTE,
-  SKIP_COLLECT_AMOUNT, SKIP_COLLECT_LABEL, SKIP_TILE_SUB,
+  SKIP_COLLECT_AMOUNT, SKIP_COLLECT_LABEL,
   adjustBounds, appFeePendingLine, getMilestonesUpTo, isMatchVisible, matchProgress, skipExplainer,
+  skipInsteadLabel, skipTileSub,
 } from '../lib/donorContent';
 import { Z } from '../lib/overlay';
 import { safeBottomAtLeast } from '../lib/safeArea';
@@ -182,6 +183,7 @@ function MatchLine({ m, onOpen }) {
 function AdjustChargeSheet({
   show, onClose, pendingRoundUps, effectiveAmount, chargeAdjustment, setChargeAdjustment,
   setSkipNextCharge, feeMonths, realAcct, showPreviewNote, periodLabel = 'this month',
+  skipLabel = 'Skip this month instead',
 }) {
   // ONE set of bounds for this control, shared with the charge-review alert.
   // This slider used to start at $1.00 in $0.01 steps while the review alert
@@ -224,7 +226,7 @@ function AdjustChargeSheet({
             <p className="text-slate text-[13px] leading-relaxed">{ROLL_FORWARD_NOTE}</p>
             <p className="text-slate text-[13px] leading-relaxed">{feeLine}</p>
             <Button variant="secondary" size="md" onClick={handleSkipInstead} data-testid="adjust-skip-instead">
-              Skip this month instead
+              {skipLabel}
             </Button>
             {showPreviewNote && <PreviewTag />}
           </>
@@ -270,14 +272,14 @@ function AdjustChargeSheet({
 
 export default function Dashboard() {
   const {
-    selectedNonprofit, totalDonated, boostDonation, pendingRoundUps, setTab, monthlyCap, chargeAdjustment, setChargeAdjustment, feeMonths, skipNextCharge, setSkipNextCharge, coverProcessing,
+    selectedNonprofit, totalDonated, boostDonation, pendingRoundUps, setTab, monthlyCap, chargeAdjustment, setChargeAdjustment, feeMonths, skipNextCharge, setSkipNextCharge, skipMonth, skipTarget, coverProcessing,
     hasRealBankLinked, realRoundupsRecent, realRoundupsFreshness, realRoundupsCount, hasAccount,
     demoActive, demoMode, demoData,
     giveExtraPending, refreshRealRoundups, setPendingSettingsAction,
     // Server-side truth for a real account (state-core). Read defensively:
     // every one of these may be undefined until that layer is merged or the
     // server has answered, and the local math below is the fallback.
-    realProjection, serverCaps, realRoundupsLifetimeCount,
+    realProjection, serverCaps, serverAnswered, realRoundupsLifetimeCount,
   } = useApp();
   // Demo-dataset stats - byte-identical to the old data/derived constants.
   const { monthsGiving, momChange, totalRoundupsCount, avgPerMonth, sinceLabel } = demoData;
@@ -367,7 +369,7 @@ export default function Dashboard() {
     const series = demoData.monthlyData ?? [];
     const prev = series[series.length - 2];
     if (!prev) return null;
-    const fee = includeFee ? 1 : 0;
+    const fee = includeFee ? feeMonths : 0;
     const total = parseFloat((prev.donated + fee).toFixed(2));
     return { roundUps: prev.donated, fee, total, rolled: isBelowFloor(total) };
   })();
@@ -376,6 +378,22 @@ export default function Dashboard() {
   const lockLabel = shortDate(new Date(chargeDate.getFullYear(), chargeDate.getMonth(), LOCK_DAY));
   const accruingMonth = currentMonthName(now);
   const nextLockLabel = shortDate(new Date(now.getFullYear(), now.getMonth() + 1, LOCK_DAY));
+  // Which skip, if any, touches the charge this card shows - same helper and
+  // same inputs as the web EstimateCard (WebDashboard.jsx).
+  const skip = skipForCharge({
+    skipMonth,
+    lockedCycle: realAcct ? (realProjection?.lockedCycle ?? null) : null,
+    chargeDate,
+    now,
+    serverApplies: realAcct && (!serverAnswered || !!serverCaps?.donorSettings),
+    targetKey: skipTarget.monthKey,
+    feePending: realAcct && !APP_FEE_LIVE,
+  });
+  const skipped = !!skip && skip.coversShown;
+  const skipAmount = !skip ? null
+    : skip.kind === 'locked' ? (realAcct ? null : (locked?.roundUps ?? null))
+      : pendingRoundUps;
+  const accruingSkipped = !!skip && skip.kind === 'accruing';
 
   // Cap + per-charge adjustment precedence lives in lib/billing so the app and
   // the web portal cannot drift.
@@ -478,7 +496,7 @@ export default function Dashboard() {
 
   const captionLine = needsBank
     ? 'No charge until you link a bank'
-    : skipNextCharge
+    : skipped
     ? 'Next charge: Skipped'
     : firstPartialWindow
       ? `First charge: ${chargeDateLabel} (if $${MONTHLY_FLOOR}+)`
@@ -678,8 +696,8 @@ export default function Dashboard() {
               // real linked bank, "This month" becomes the freshness caption
               // (computed once on response arrival, not a ticking clock - see
               // fmtFreshness) so the figure reads as live, not a static demo number.
-              sub: skipNextCharge
-                ? SKIP_TILE_SUB
+              sub: accruingSkipped
+                ? skipTileSub(giveExtraPending)
                 : giveExtraPending > 0
                   ? `Incl. $${fmtMoney(giveExtraPending)} extra gift`
                   : (hasRealBankLinked ? realRoundupsFreshness : 'This month'),
@@ -762,7 +780,7 @@ export default function Dashboard() {
               {/* The countdown measures the CYCLE, and on a skipped cycle its end
                   is not a charge - saying "days left" next to "nothing is
                   collected" would read as a countdown to money leaving. */}
-              <p className="text-slate text-xs">{skipNextCharge ? 'days left in cycle' : 'days left'}</p>
+              <p className="text-slate text-xs">{skipped ? 'days left in cycle' : 'days left'}</p>
             </div>}
           </div>
           <div className="h-2 rounded-pill overflow-hidden" style={{ background: 'var(--line)' }}>
@@ -782,9 +800,9 @@ export default function Dashboard() {
           <div className="flex justify-between mt-1.5">
             <p className="text-slate text-xs">{shortDate(cycleStart)}</p>
             {/* On a skipped cycle the right-hand end of the bar is not a charge day. */}
-            <p className="text-slate text-xs">{skipNextCharge ? 'Skipped' : 'Charge day'}</p>
+            <p className="text-slate text-xs">{skipped ? 'Skipped' : 'Charge day'}</p>
           </div>
-          {skipNextCharge ? (
+          {skipped ? (
             /* The figure a skipped donor sees for the upcoming charge: zero.
                It used to print the full "$13.89 + $1 app fee · $14.89 pending"
                immediately under copy saying the charge was skipped. */
@@ -856,12 +874,14 @@ export default function Dashboard() {
               the locked figure. */}
           {locked && (
             <p className="text-[13px] text-slate mt-3 pt-3 border-t border-line leading-relaxed" data-testid="accruing-line">
-              {accruingMonth} so far: <span className="font-semibold text-ink tabular-nums">${fmtMoney(pendingRoundUps + giveExtraPending)}</span> - locks {nextLockLabel}, charged {chargeAfterNextLabel(now)}.
+              {skip && !skipped
+                ? <>{accruingMonth} so far: <span className="font-semibold text-ink tabular-nums">${fmtMoney(pendingRoundUps)}</span> - skipped, never charged.</>
+                : <>{accruingMonth} so far: <span className="font-semibold text-ink tabular-nums">${fmtMoney(pendingRoundUps + giveExtraPending)}</span> - locks {nextLockLabel}, charged {chargeAfterNextLabel(now)}.</>}
             </p>
           )}
           {/* The $1 app fee is not collected yet: for a real account it sits
               outside the total, as its own line, until APP_FEE_LIVE. */}
-          {!skipNextCharge && !needsBank && realAcct && !APP_FEE_LIVE && !lockedRolled && (
+          {!skipped && !needsBank && realAcct && !APP_FEE_LIVE && !lockedRolled && (
             <p className="text-slate text-[13px] mt-1 leading-relaxed" data-testid="fee-pending-line">
               {appFeePendingLine(feeMonths)}
             </p>
@@ -874,9 +894,9 @@ export default function Dashboard() {
               The ${fmtMoney(processingCover)} processing cover goes to {selectedNonprofit.shortName}, not to PocketCache, so 100% of your round-ups reach them. Change it in Settings.
             </p>
           )}
-          {skipNextCharge && (
+          {skip && (
             <p className="text-warning text-[13px] mt-2 leading-relaxed" data-testid="skip-detail">
-              {skipExplainer({ pendingRoundUps, feeMonths })}
+              {skipExplainer({ pendingRoundUps: skipAmount, feeMonths, skip, extras: giveExtraPending })}
             </p>
           )}
           {!needsBank && !locked && belowMinimum && (
@@ -903,7 +923,7 @@ export default function Dashboard() {
               areas with a negative margin so the card keeps its height. The
               "How billing works" link stands in for the long explainer this
               card used to carry; the full text lives in Settings. */}
-          {!skipNextCharge && !needsBank && (
+          {!skipped && !needsBank && (
             <>
               <div className="flex items-center justify-between gap-3 mt-1 -mb-2">
                 {canAdjust ? (
@@ -1029,6 +1049,7 @@ export default function Dashboard() {
         periodLabel={locked ? `in ${lockedMonth}` : 'this month'}
         setChargeAdjustment={setChargeAdjustment}
         setSkipNextCharge={setSkipNextCharge}
+        skipLabel={skipInsteadLabel(skipTarget)}
         feeMonths={feeMonths}
         realAcct={realAcct}
         showPreviewNote={showPreviewNote}

@@ -187,17 +187,138 @@ export function roundUpMonthName(d = new Date()) {
  * name the same month.
  *
  * @param {Date} [now] - the moment to read; defaults to now.
+ * @param {object} [o]
+ * @param {object|null} [o.lockedCycle] - realProjection.lockedCycle, or null.
+ * @param {boolean} [o.real] - true only for a real account whose roundups-me
+ *   answer has arrived. Without it (every demo, and every existing no-argument
+ *   caller) the answer is today's, unchanged.
  * @returns {{ monthKey: string, label: string }} e.g. { monthKey: '2026-10', label: 'October' }
  */
-export function skipTargetMonth(now = new Date()) {
+export function skipTargetMonth(now = new Date(), { lockedCycle = null, real = false } = {}) {
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
-  const inWindow = now.getUTCDate() <= REVIEW_WINDOW_LAST_DAY;
+  // The server (roundups-me) skips last month in the window only while it
+  // holds a 'locked' row for it, and refuses any other past month. So for a
+  // real account with no such row - the month rolled forward under $5, was
+  // held, the donor joined after the lock, or the 1st's lock has not run yet -
+  // the only skippable cycle is the month accruing now. A row already
+  // 'skipped' still names last month, so the skip shows as done.
+  const prevKey = monthKey(new Date(Date.UTC(y, m - 1, 1)));
+  const noLockedPrev = real && !(lockedCycle && lockedCycle.monthKey === prevKey
+    && (lockedCycle.status === 'locked' || lockedCycle.status === 'skipped'));
+  const inWindow = now.getUTCDate() <= REVIEW_WINDOW_LAST_DAY && !noLockedPrev;
   const target = new Date(Date.UTC(y, inWindow ? m - 1 : m, 1));
   return {
     monthKey: monthKey(target),
     label: target.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }),
   };
+}
+
+// ─── Which cycle a skip covers ─────────────────────────────────────────────
+
+const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** 'YYYY-MM' of a LOCAL calendar date - the clock the charge cards read. */
+function localMonthKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** A 'YYYY-MM' key moved by whole months (delta may be negative). */
+export function shiftMonthKey(key, delta) {
+  const [y, m] = key.split('-').map(Number);
+  return monthKey(new Date(Date.UTC(y, m - 1 + delta, 1)));
+}
+
+/** The cycle (round-up month) a charge date collects: the month before it. */
+export function cycleKeyForCharge(chargeDate) {
+  return localMonthKey(new Date(chargeDate.getFullYear(), chargeDate.getMonth() - 1, 1));
+}
+
+/**
+ * Everything skip copy needs about ONE skipped cycle, from its month key alone,
+ * so a sentence can never borrow "today's" charge dates (on the 11th today's
+ * upcoming charge is LAST month's, not the skipped one).
+ *   chargeLabel     the charge that collects nothing (11th of the month after)
+ *   feeChargeLabel  where the rolled $1 and any Give Extra gift land
+ *                   (11th of the month after that)
+ *   lockLabel       when an accruing-month skip is applied (1st of the month after)
+ *   kind            'locked' - the month already locked (days 1-11 after it);
+ *                   'accruing' - the month accruing now
+ *   serverConfirmed the server's locked cycle for this month says 'skipped'
+ *                   (an in-window skip is applied at once and is final there)
+ *   final           no Undo exists for it: the server already applied it, or will
+ *                   have by now (a real account's locked-cycle skip), or Settings
+ *                   has moved on to another month (`targetKey` differs)
+ *   feePending      the $1 is recorded but not collected (real account, fee not live)
+ * @param {string} key - 'YYYY-MM'
+ * @param {object} [o]
+ * @param {object|null} [o.lockedCycle] - realProjection.lockedCycle, or null.
+ * @param {Date} [o.now]
+ * @param {boolean} [o.serverApplies] - real account whose server honours settings.
+ * @param {string|null} [o.targetKey] - AppContext skipTarget.monthKey (null: not checked).
+ * @param {boolean} [o.feePending] - realAcct && !APP_FEE_LIVE.
+ * @returns {object|null}
+ */
+export function skipDetails(key, { lockedCycle = null, now = new Date(), serverApplies = false, targetKey = null, feePending = false } = {}) {
+  if (typeof key !== 'string' || !MONTH_KEY_RE.test(key)) return null;
+  const [y, m] = key.split('-').map(Number); // m is 1-based, so new Date(y, m, d) is the month AFTER key
+  const short = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const long = d => d.toLocaleDateString('en-US', { month: 'long' });
+  const kind = key < localMonthKey(now) ? 'locked' : 'accruing';
+  const serverConfirmed = !!lockedCycle && lockedCycle.status === 'skipped' && lockedCycle.monthKey === key;
+  return {
+    monthKey: key,
+    monthName: long(new Date(y, m - 1, 1)),
+    resumeMonthName: long(new Date(y, m, 1)),
+    lockLabel: short(new Date(y, m, LOCK_DAY)),
+    chargeLabel: short(new Date(y, m, CHARGE_DAY)),
+    feeChargeLabel: short(new Date(y, m + 1, CHARGE_DAY)),
+    kind,
+    serverConfirmed,
+    final: serverConfirmed || (serverApplies && kind === 'locked') || (targetKey !== null && targetKey !== key),
+    feePending: !!feePending,
+  };
+}
+
+/**
+ * The skip, if any, that touches the charge a card is showing.
+ *   coversShown true  - the card's own charge (the cycle chargeDate collects) is skipped.
+ *   coversShown false - the card's charge still runs, but a LATER cycle (the month
+ *                       accruing now) is skipped: the 11th, when the card still shows
+ *                       last month's charge running today.
+ * A skip older than the card's cycle is ignored (it is kept only for its rolled fee).
+ * @param {object} o
+ * @param {string|null} o.skipMonth - the stored skip ('YYYY-MM') or null.
+ * @param {object|null} [o.lockedCycle] - realProjection.lockedCycle for a real account.
+ * @param {Date} o.chargeDate - the charge date the card shows.
+ * @param {Date} [o.now]
+ * @param {boolean} [o.serverApplies] / [o.targetKey] / [o.feePending] - passed to skipDetails.
+ * @returns {object|null} skipDetails() plus coversShown.
+ */
+export function skipForCharge({
+  skipMonth = null, lockedCycle = null, chargeDate, now = new Date(),
+  serverApplies = false, targetKey = null, feePending = false,
+}) {
+  const shownKey = cycleKeyForCharge(chargeDate);
+  const opts = { lockedCycle, now, serverApplies, targetKey, feePending };
+  const serverSkipped = !!lockedCycle && lockedCycle.status === 'skipped' && lockedCycle.monthKey === shownKey;
+  if (skipMonth === shownKey || serverSkipped) {
+    return { ...skipDetails(shownKey, opts), coversShown: true };
+  }
+  if (typeof skipMonth === 'string' && MONTH_KEY_RE.test(skipMonth) && skipMonth > shownKey) {
+    return { ...skipDetails(skipMonth, opts), coversShown: false };
+  }
+  return null;
+}
+
+/**
+ * Local (demo / offline) fee months on the charge for `cycleKey`: the stored
+ * count plus the $1 a skip of the cycle just before it rolled onto it.
+ * Real accounts use the server's fee_months instead.
+ */
+export function feeMonthsForCycle({ feeMonths = 1, skipMonth = null, cycleKey }) {
+  const rolledIn = typeof skipMonth === 'string' && skipMonth === shiftMonthKey(cycleKey, -1) ? 1 : 0;
+  return Math.min(feeMonths + rolledIn, MAX_FEE_MONTHS);
 }
 
 /**
@@ -332,12 +453,12 @@ export function effectiveCharge({ pendingRoundUps, monthlyCap = null, chargeAdju
  *   - Still inside the stored cycle: no-op (`changed: false`). This is what
  *     makes the call idempotent and safe to repeat, e.g. when the app was left
  *     open across midnight on the 1st.
- *   - A cycle elapsed and it was the skipped one: the $1 fee rolled over, so
- *     `feeMonths` goes up by one (clamped at MAX_FEE_MONTHS, since months away
- *     are settled in a single step rather than looped).
- *   - A cycle elapsed and it was charged normally: `feeMonths` returns to 1.
- *   - Either way the skip is cleared, because "skip your next charge" is one
- *     month only and must never silently repeat.
+ *   - A cycle elapsed: the stored `feeMonths` returns to 1. A skipped month's
+ *     rolled $1 is not counted here - feeMonthsForCycle() adds it to the one
+ *     charge it lands on, from the skip itself.
+ *   - The skip is kept for two more months (its own charge on the 11th, and the
+ *     charge its $1 lands on) and cleared after that, so it never repeats:
+ *     skipNextCharge only ever matches the one month it names.
  *   - `serverFeeMonths`, when given, WINS over the local count in every branch:
  *     the fee ledger belongs on the server (charge_cycles.fee_months), and a
  *     number from roundups-me beats whatever this browser remembered.
@@ -363,9 +484,12 @@ export function settleCycle({ lastCycle, skipMonth, feeMonths = 1, serverFeeMont
     }
     return { changed: false, lastCycle, skipMonth, feeMonths };
   }
-  const wasSkipped = skipMonth === lastCycle;
-  const localFeeMonths = wasSkipped ? Math.min(feeMonths + 1, MAX_FEE_MONTHS) : 1;
-  return { changed: true, lastCycle: cycle, skipMonth: null, feeMonths: serverWins ? clampServer() : localFeeMonths };
+  // Keep the skip while it can still matter: its own charge (the 11th of the
+  // month after it) and the charge after that, where its $1 lands
+  // (feeMonthsForCycle adds that month from the skip itself). Anything older
+  // is cleared, so one tap never repeats.
+  const keepSkip = typeof skipMonth === 'string' && skipMonth >= shiftMonthKey(cycle, -2);
+  return { changed: true, lastCycle: cycle, skipMonth: keepSkip ? skipMonth : null, feeMonths: serverWins ? clampServer() : 1 };
 }
 
 /**

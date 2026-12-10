@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useMemo, useEffect, useRef } from 
 import { PRIOR_MONTHS_SUM } from '../data/transactions';
 import { findOrgByCode, resolveOrgByCode, isOrgPending } from './orgStore';
 import { IDENTITY_KEYS, migrate, loadKey, saveKey, removeKeys, clearIdentityKeys } from './identityStore';
-import { settleCycle, skipTargetMonth } from '../lib/billing';
+import { cycleKeyForCharge, feeMonthsForCycle, nextChargeDate, settleCycle, skipTargetMonth } from '../lib/billing';
 import { pcBeacon } from '../lib/beacon.js';
 import { fetchRoundupsMe, pushDonorProfile, closeDonorAccount } from '../lib/roundupsMe';
 import { DEMO_DATASET } from '../lib/donorContent';
@@ -137,9 +137,10 @@ if (!WALKTHROUGH && typeof window !== 'undefined') {
   settleStoredCycle();
 }
 
-// Close out the billing cycle that just ended: a skipped month rolls its $1 fee
-// onto the next charge ($1 × 2), a normally charged month puts the fee back to
-// one month, and the one-month skip is always cleared. All the rules live in
+// Close out the billing cycle that just ended: the stored fee count goes back to
+// one month, and a skip is kept through its own charge and the charge its $1
+// lands on, then cleared. The rolled $1 is not stored - feeMonthsForCycle() adds
+// it from the skip itself. All the rules live in
 // billing.settleCycle; this only persists the answer. Re-running inside the same
 // cycle is a no-op, which is why it is safe to call again when the tab has been
 // sitting open across midnight on the 1st. `serverFeeMonths` (roundups-me's
@@ -254,15 +255,18 @@ export function AppProvider({ children }) {
   // Giving is ALWAYS automatic (no manual-deposit mode) — but a donor can skip
   // their next monthly charge ONCE; giving resumes automatically after. The skip
   // is therefore stored as the month key it applies to ('2026-07'), not as a
-  // boolean, and 'skipNextCharge' is derived from it — so it expires by itself
-  // when the calendar turns instead of skipping every month forever. The month
+  // boolean, and 'skipNextCharge' is derived from it - so it only ever matches
+  // the one month it names (billing.settleCycle clears it two months later)
+  // instead of skipping every month forever. skipNextCharge also reads the
+  // server's 'skipped' locked cycle (below, beside realProjection). The month
   // it targets is billing.skipTargetMonth(): the LOCKED cycle during the 1st-10th
   // review window (that is the charge coming up on the 11th), the accruing
   // month afterwards.
   const [skipMonth, setSkipMonthState] = useState(() => loadKey('pc_skip_month', null));
   const [chargeAdjustment, setChargeAdjustmentState] = useState(() => loadKey('pc_charge_adjustment', null));
   const [feeMonthsLocal, setFeeMonthsState] = useState(() => loadKey('pc_fee_months', 1));
-  const skipNextCharge = skipMonth !== null && skipMonth === skipTargetMonth().monthKey;
+  // skipNextCharge is derived further down, beside realProjection: it also
+  // reads the server's locked cycle.
 
   // Non-persisted: triggers Settings to auto-open a sheet (e.g. from reactivation check-in)
   const [pendingSettingsAction, setPendingSettingsActionState] = useState(null);
@@ -681,11 +685,33 @@ export function AppProvider({ children }) {
     () => (demoActive ? null : projectionFrom(realRoundups)),
     [demoActive, realRoundups],
   );
+  // Has roundups-me answered for this account yet? Until it does, serverCaps is
+  // NO_CAPS only because nothing is known, so skip copy treats a real account
+  // as one whose server applies settings (table 2e: a kept G' skip is final).
+  const serverAnswered = !!realRoundups;
   // Fee months: the server's ledger wins for a real account; the browser's
   // own count is the demo / offline fallback.
+  // Demo / offline: a skipped month's rolled $1 is added on the one charge it
+  // lands on (the cycle right after the skipped one), from the skip itself.
   const feeMonths = (!demoActive && Number.isFinite(realRoundups?.fee_months))
     ? Math.max(0, Math.round(realRoundups.fee_months))
-    : feeMonthsLocal;
+    : feeMonthsForCycle({ feeMonths: feeMonthsLocal, skipMonth, cycleKey: cycleKeyForCharge(nextChargeDate()) });
+  // The cycle "Skip" acts on right now (billing.skipTargetMonth), told the
+  // server's locked cycle so a real donor is only offered last month while the
+  // server still holds a 'locked' row for it (the server's own test). Until
+  // roundups-me answers, and in every demo, the answer is today's.
+  // Settings, the review alert and the server request all use this one answer.
+  const skipTarget = skipTargetMonth(new Date(), {
+    lockedCycle: realProjection?.lockedCycle ?? null,
+    real: isRealAccount && !!realProjection,
+  });
+  // Is that cycle skipped? This device marked it, or the server says so: a
+  // skip made in the 1st-10th window is applied straight to the locked charge
+  // (status 'skipped') and never stored as skip_month_key, so the local mark
+  // is wiped by the next refresh while the skip stands.
+  const lockedCycleNow = realProjection?.lockedCycle ?? null;
+  const skipNextCharge = skipMonth === skipTarget.monthKey
+    || (!!lockedCycleNow && lockedCycleNow.status === 'skipped' && lockedCycleNow.monthKey === skipTarget.monthKey);
   // REAL "Give Extra" pledge totals, carried on the same roundups-me response
   // (give_extras: { pending_cents, lifetime_cents } - present on every
   // donor-found branch, even linked:false, because a real donor can pledge
@@ -863,7 +889,7 @@ export function AppProvider({ children }) {
   // false takes the mark off. `null` is sent on purpose: that is how the
   // server clears a skip.
   function setSkipNextCharge(val) {
-    const month = val ? skipTargetMonth().monthKey : null;
+    const month = val ? skipTarget.monthKey : null;
     if (month) saveKey('pc_skip_month', month);
     else removeKeys(['pc_skip_month']);
     setSkipMonthState(month);
@@ -1139,7 +1165,7 @@ export function AppProvider({ children }) {
       demoData,
       donorProfile, saveDisplayName,
       hasRealBankLinked, realRoundupsRecent, realRoundupsFreshness, realRoundupsCount,
-      realRoundupsLifetimeCount, realRoundupsBaseTotal, realProjection, serverCaps,
+      realRoundupsLifetimeCount, realRoundupsBaseTotal, realProjection, serverCaps, serverAnswered,
       giveExtraPending, giveExtraLifetime, refreshRealRoundups,
       pendingOrg, confirmPendingOrg, dismissPendingOrg, setPendingOrgCode,
       previewAdmin, startAdminPreview, endAdminPreview,
@@ -1161,7 +1187,7 @@ export function AppProvider({ children }) {
       pendingSettingsAction, setPendingSettingsAction, clearPendingSettingsAction,
       monthlyCap, setMonthlyCap,
       coverProcessing, setCoverProcessing,
-      skipNextCharge, setSkipNextCharge,
+      skipNextCharge, setSkipNextCharge, skipMonth, skipTarget,
       chargeAdjustment, setChargeAdjustment,
       feeMonths, setFeeMonths,
     }}>
